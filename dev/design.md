@@ -115,11 +115,13 @@ code.
 - **The direction of the line sets the orientation.** Drawn left to right
   is normal; drawn right to left gives a strip rotated by 180° (this handles
   a membrane scanned upside down).
-- **Height** comes from code, in units of the line's length:
-  `height = 0.2` is 20 % of the strip width. Since the final width is fixed
-  in mm, the strip's shape in the figure doesn't depend on the scan's
-  resolution or zoom. `above` / `below` instead of `height` for bands that
-  are not centred in the region to show.
+- **Height** comes from code, in lanes (changed during implementation from
+  "units of the line's length"): `height = 2` is twice the lane spacing. Like
+  the line length, it doesn't depend on the scan's resolution or zoom, but
+  the same value also gives the same height for gels with different lane
+  counts. In the figure, a strip is `height × lane_width` mm tall.
+  `above` / `below` instead of `height` for bands that are not centred in
+  the region to show.
 - **Explicit lane positions** (relative positions along the line) only if a
   membrane has unevenly spaced lanes. They belong to the strip, not to the
   gel.
@@ -254,17 +256,44 @@ and prints code. Working name to be decided (see open questions).
   shared names and argument meanings; the save verb follows the per-package
   pattern until the shared save generic is decided.
 
+## Decisions taken in the first implementation (2026-12-03)
+
+- **Names** (working names, checked against the registry; only
+  `adjust_size()` clashes, with tidyplots, as planned): `read_blots()`,
+  `tidygel()`, `add_strip()`, `add_ladder()`, `adjust_exposure()`,
+  `adjust_size()`, `adjust_lane_labels()`, `tidygels_options()`,
+  `draw_strips()` (the gadget), `preview_strips()`, `save_gel()`,
+  `save_source_data()`, `gel_ladders()`, `is_tidygel()`.
+- **Shared verbs forward**: `adjust_size()` and `adjust_exposure()` pass
+  tidyplots and tidymontage objects on to those packages' own functions, so
+  loading tidygels last doesn't break them until tidygenerics exists.
+- **Skipped ladder bands**: the gadget prints explicit `sizes` together with
+  `ladder`; skipped bands are simply missing from `sizes`, and the sizes are
+  checked against the catalogue. `anchor` is the short form for hand-written
+  calls.
+- **Leaving out lanes**: `add_strip(lanes = c(1:5, 9:14), n_lanes = 14)`;
+  positions along the line, one per gel lane. Gaps and reordering give
+  splice lines.
+- **Own image layer**, not tidymontage's: its crop and pixel code is internal,
+  and a gel needs only a reader, bilinear sampling along a rotated grid and a
+  cache. The bilinear function and `s3_register()` are copied (same author,
+  MIT).
+- **Orientation** of a strip is decided from its own background (median)
+  unless `invert` is given. Saturation is counted at the band end of the
+  file's range, excluding ladder lanes.
+- **Source data** are shown with the file's full range, unchanged values.
+- **High contrast** in the gadget: stretch from the background to the
+  strongest bands with a square-root gamma.
+
 ## Open questions
 
-1. Gadget name. `edit_*()` in tidycyto returns an edited copy, which this
-   gadget doesn't, so another verb may fit better (`draw_strips()`,
-   `pick_strips()`, ...).
-2. Names: `tidygel()`, `add_strip()`, the ladder verb (`add_ladder()`?), the
-   reader, `save_source_data()`. Check against the registry.
-3. How the ladder call encodes skipped bands.
-4. Which ladders go into the first catalogue, and where the values come from.
-5. How a strip leaves out or reorders lanes (argument on `add_strip()`).
-6. Whether exposure is set per strip only, or can be linked across strips
+1. Explicit, uneven lane positions on a strip. Needed sooner than expected:
+   the WB4 Vinculin strip doesn't fit even spacing well.
+2. Ladder catalogue: check every entry against the current data sheets, and
+   add buffer variants (Bis-Tris MES / MOPS).
+3. Whether exposure is set per strip only, or can be linked across strips
    from the same image.
-7. Reuse of tidymontage's image layer vs a small dedicated implementation.
-8. Arrows for strips with several bands.
+4. Arrows for strips with several bands.
+5. A printed recipe for the methods section (not implemented yet).
+6. Group labels wider than their lanes overlap neighbours (seen with a
+   single-lane group); wrap or warn.

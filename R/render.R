@@ -1,0 +1,237 @@
+# Drawing a gel ---------------------------------------------------------------------
+#
+# A gel renders to a gtable with three columns: size markers, strips, labels.
+# Rows are the header levels, then the strips with gaps between them. All
+# tracks are in mm. The strips are named "panel-<i>", so tidylayouts aligns
+# figures on them.
+
+pt_to_mm <- 25.4 / 72.27
+
+gel_gtable <- function(gel, call = rlang::caller_env()) {
+  if (length(gel$strips) == 0) {
+    cli::cli_abort("The gel has no strips yet. Add them with {.fn add_strip}.", call = call)
+  }
+  st <- gel_style(gel)
+  fs <- st$fontsize
+  gp_text <- grid::gpar(fontsize = fs)
+  line_mm <- fs * pt_to_mm
+  lwd <- 0.5
+  G <- n_lanes(gel)
+  lw <- st$lane_width
+  W <- G * lw
+  strips <- lapply(gel$strips, function(s) build_strip(gel, s, lw))
+  warn_strips(strips)
+
+  # columns: markers, strips, labels
+  marks <- unlist(lapply(strips, function(b) if (!is.null(b$marks)) format_size(b$marks$size)))
+  has_marks <- length(marks) > 0
+  tick <- 1
+  mark_w <- if (has_marks) max(text_mm(c(marks, ladder_unit(gel)), fs)) + tick + 0.8 else 0
+  labels <- vapply(gel$strips, function(s) if (is.na(s$label)) "" else s$label, character(1))
+  label_w <- if (any(nzchar(labels))) max(text_mm(labels, fs)) + 1.2 else 0
+
+  # header rows
+  header <- header_rows(gel, lw, fs, st$lane_angle)
+  heights <- c(vapply(header, `[[`, numeric(1), "height"))
+  strip_rows <- integer(0)
+  for (i in seq_along(strips)) {
+    if (i > 1) heights <- c(heights, st$gap)
+    heights <- c(heights, strips[[i]]$height)
+    strip_rows <- c(strip_rows, length(heights))
+  }
+  if (has_marks && length(header) == 0) {
+    # room for the unit above the markers
+    heights <- c(line_mm * 1.4, heights)
+    strip_rows <- strip_rows + 1L
+    header_offset <- 1L
+  } else {
+    header_offset <- 0L
+  }
+  gt <- gtable::gtable(
+    widths = grid::unit(c(mark_w, W, label_w), "mm"),
+    heights = grid::unit(heights, "mm"),
+    name = "tidygel"
+  )
+
+  for (k in seq_along(header)) {
+    gt <- gtable::gtable_add_grob(gt, header[[k]]$grob, t = k + header_offset, l = 2,
+                                  name = paste0("header-", k), clip = "off")
+  }
+  if (has_marks) {
+    unit_row <- if (length(header) > 0) header_offset + length(header) else 1
+    gt <- gtable::gtable_add_grob(
+      gt, grid::textGrob(ladder_unit(gel), x = grid::unit(1, "npc") - grid::unit(tick + 0.4, "mm"),
+                         y = grid::unit(0.5, "mm"), hjust = 1, vjust = 0, gp = gp_text),
+      t = unit_row, l = 1, name = "unit", clip = "off"
+    )
+  }
+
+  for (i in seq_along(strips)) {
+    b <- strips[[i]]
+    row <- strip_rows[i]
+    raster <- grid::rasterGrob(
+      grDevices::as.raster(b$grey), width = grid::unit(1, "npc"), height = grid::unit(1, "npc"),
+      interpolate = FALSE
+    )
+    splices <- if (length(b$splices) > 0) {
+      x <- b$splices / G
+      grid::segmentsGrob(x0 = x, x1 = x, y0 = 0, y1 = 1, gp = grid::gpar(col = "black", lwd = lwd))
+    } else {
+      grid::nullGrob()
+    }
+    gt <- gtable::gtable_add_grob(gt, grid::gTree(children = grid::gList(raster, splices)),
+                                  t = row, l = 2, name = paste0("panel-", i))
+    if (!is.null(b$marks)) {
+      y <- 1 - b$marks$pos
+      g <- grid::gList(
+        grid::segmentsGrob(
+          x0 = grid::unit(1, "npc") - grid::unit(tick, "mm"), x1 = grid::unit(1, "npc"),
+          y0 = y, y1 = y, gp = grid::gpar(lwd = lwd)
+        ),
+        grid::textGrob(
+          format_size(b$marks$size), x = grid::unit(1, "npc") - grid::unit(tick + 0.4, "mm"),
+          y = y, hjust = 1, gp = gp_text
+        )
+      )
+      gt <- gtable::gtable_add_grob(gt, grid::gTree(children = g), t = row, l = 1,
+                                    name = paste0("marks-", i), clip = "off")
+    }
+    if (nzchar(labels[i])) {
+      gt <- gtable::gtable_add_grob(
+        gt, grid::textGrob(labels[i], x = grid::unit(1.2, "mm"), hjust = 0, gp = gp_text),
+        t = row, l = 3, name = paste0("label-", i), clip = "off"
+      )
+    }
+  }
+  gt
+}
+
+build_strip <- function(gel, strip, lane_width) {
+  image <- gel$images[gel$images$name == strip$image, ]
+  d <- strip_display(strip, image, ladder_lanes(gel))
+  list(
+    id = strip_id(strip),
+    grey = d$grey,
+    height = (strip$above + strip$below) * lane_width,
+    splices = splice_positions(strip),
+    marks = strip_marks(gel, strip),
+    saturated = d$saturated,
+    outside = strip_outside(strip, image),
+    max_value = image$max_value
+  )
+}
+
+warn_strips <- function(strips) {
+  sat <- Filter(function(b) b$saturated > 0, strips)
+  if (length(sat) > 0) {
+    msg <- vapply(sat, function(b) {
+      sprintf("%s: %s of pixels", b$id, format_percent(b$saturated))
+    }, character(1))
+    cli::cli_warn(c(
+      "{cli::qty(length(sat))}Strip{?s} with saturated pixels (at the end of the file's range):",
+      stats::setNames(msg, rep("*", length(msg))),
+      "i" = "Bands with saturated pixels can't be quantified; journals may ask for a shorter exposure."
+    ), call = NULL)
+  }
+  out <- Filter(function(b) b$outside, strips)
+  if (length(out) > 0) {
+    ids <- vapply(out, `[[`, character(1), "id")
+    cli::cli_warn(c(
+      "Strip{?s} {.val {ids}} reach{?es/} beyond the image.",
+      "i" = "The edge pixels are repeated there. Make the strip lower or move the line."
+    ), call = NULL)
+  }
+}
+
+format_percent <- function(x) {
+  p <- x * 100
+  if (p < 0.01) "<0.01%" else paste0(formatC(p, digits = 2, format = "fg"), "%")
+}
+
+format_size <- function(x) format(x, trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+
+ladder_unit <- function(gel) {
+  if (length(gel$ladders) == 0) "kDa" else gel$ladders[[1]]$unit
+}
+
+# Header levels, from top to bottom. All but the last join neighbouring lanes
+# with the same label and underline them; the last labels single lanes.
+header_rows <- function(gel, lw, fs, angle) {
+  lanes <- as.data.frame(gel$lanes)
+  G <- nrow(lanes)
+  gp <- grid::gpar(fontsize = fs)
+  line_mm <- fs * pt_to_mm
+  rows <- list()
+  L <- ncol(lanes)
+  for (k in seq_len(L)) {
+    labs <- lanes[[k]]
+    if (all(is.na(labs) | !nzchar(labs))) next
+    if (k < L) {
+      r <- rle_na(labs)
+      grobs <- list()
+      for (j in seq_along(r$values)) {
+        if (is.na(r$values[j]) || !nzchar(r$values[j])) next
+        x0 <- (r$start[j] - 1) / G
+        x1 <- (r$end[j]) / G
+        inset <- 0.4 / (G * lw)
+        grobs <- c(grobs, list(
+          grid::textGrob(r$values[j], x = (x0 + x1) / 2, y = grid::unit(1.2, "mm"), vjust = 0, gp = gp),
+          grid::segmentsGrob(x0 = x0 + inset, x1 = x1 - inset, y0 = grid::unit(0.6, "mm"),
+                             y1 = grid::unit(0.6, "mm"), gp = grid::gpar(lwd = 0.5))
+        ))
+      }
+      rows[[length(rows) + 1]] <- list(
+        grob = grid::gTree(children = do.call(grid::gList, grobs)),
+        height = line_mm * 1.2 + 1.4
+      )
+    } else {
+      show <- !is.na(labs) & nzchar(labs)
+      widths <- text_mm(labs[show], fs)
+      a <- angle %||% (if (any(widths > lw * 0.95)) 90 else 0)
+      x <- (which(show) - 0.5) / G
+      y <- grid::unit(0.8, "mm")
+      g <- if (a == 0) {
+        grid::textGrob(labs[show], x = x, y = y, vjust = 0, gp = gp)
+      } else {
+        grid::textGrob(labs[show], x = x, y = y, hjust = 0, vjust = 0.5, rot = a, gp = gp)
+      }
+      h <- if (a == 0) line_mm * 1.2 else max(widths) * sin(a * pi / 180) + line_mm * cos(a * pi / 180)
+      rows[[length(rows) + 1]] <- list(grob = g, height = h + 1)
+    }
+  }
+  rows
+}
+
+rle_na <- function(x) {
+  key <- ifelse(is.na(x), "\r", x)
+  r <- rle(key)
+  end <- cumsum(r$lengths)
+  values <- ifelse(r$values == "\r", NA_character_, r$values)
+  list(values = values, start = end - r$lengths + 1, end = end)
+}
+
+# Width of text in mm, measured on an off-screen device.
+text_mm <- function(labels, fontsize) {
+  if (length(labels) == 0) {
+    return(0)
+  }
+  old <- grDevices::dev.cur()
+  grDevices::pdf(NULL)
+  on.exit({
+    grDevices::dev.off()
+    if (old > 1) grDevices::dev.set(old)
+  })
+  vapply(labels, function(l) {
+    grid::convertWidth(grid::grobWidth(grid::textGrob(l, gp = grid::gpar(fontsize = fontsize))), "mm", valueOnly = TRUE)
+  }, numeric(1), USE.NAMES = FALSE)
+}
+
+# tidylayouts integration -----------------------------------------------------------
+#
+# tidylayouts (in Suggests) places any object with an `as_layout_gtable()`
+# method. The method is registered when tidylayouts is loaded, so neither
+# package depends on the other.
+
+as_layout_gtable.tidygel <- function(x, ...) {
+  gel_gtable(x)
+}

@@ -1,13 +1,43 @@
 Package: tidygels
-Title: What the Package Does (One Line, Title Case)
+Title: Compile Gel and Blot Images for Publications
 Version: 0.0.0.9000
-Authors@R: 
+Authors@R:
     person("Jan Broder", "Engler", , "broder.engler@gmail.com", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-3169-2076"))
-Description: What the package does (one paragraph).
+Description: Builds publication figures from images of Western blots, PCR
+    gels, Northern blots and similar. Strips are placed by hand with one line
+    across the bands, stacked in one column and labelled with lane headers,
+    protein names and size markers. Contrast changes are linear and applied
+    to whole strips, splice lines are drawn automatically, saturation is
+    reported, and the uncropped source images can be exported with the crop
+    boxes marked, as journals request. Gels work with 'tidylayouts' to build
+    multi-panel figures.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 URL: https://github.com/jbengler/tidygels
 BugReports: https://github.com/jbengler/tidygels/issues
+Imports:
+    cli,
+    grDevices,
+    graphics,
+    grid,
+    gtable,
+    rlang,
+    stats,
+    tibble,
+    tiff,
+    tools
+Suggests:
+    clipr,
+    miniUI,
+    png,
+    ragg,
+    shiny,
+    testthat (>= 3.0.0),
+    tidylayouts,
+    withr
+Remotes:
+    jbengler/tidylayouts
+Config/testthat/edition: 3
