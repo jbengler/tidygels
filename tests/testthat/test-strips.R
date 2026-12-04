@@ -269,3 +269,32 @@ test_that("lane dividers divide the line, the first strip's place the labels", {
               borders = c(0.2, 0.4, 0.7, 0.8))
   expect_warning(tidygels:::warn_lanes(gel3), "off from the first strip")
 })
+
+test_that("a flipped gel mirrors every strip without splices", {
+  images <- read_blots(make_blot())
+  img <- images[1, ]
+  gel <- tidygel(images, 5) |>
+    label_lanes(c(NA, "a", "b", "c", "d")) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1)
+  flipped <- flip_gel(gel)
+  expect_equal(tidygels:::kept_lanes(flipped), 5:1)
+  expect_equal(tidygels:::lane_runs(flipped), list(5:1))
+  # the pixels are the strip's, mirrored
+  px <- tidygels:::strip_pixels(gel$strips[[1]], img)
+  pm <- tidygels:::strip_pixels(gel$strips[[1]], img, tidygels:::lane_runs(flipped), mirror = TRUE)
+  expect_equal(pm, px[, rev(seq_len(ncol(px)))], ignore_attr = TRUE)
+  expect_equal(unique(attr(pm, "lane")), 5:1)
+  gt <- suppressWarnings(tidygels:::gel_gtable(flipped))
+  panel <- gt$grobs[[which(gt$layout$name == "panel-1")]]
+  expect_length(Filter(function(g) inherits(g, "rastergrob"), panel$children), 1)
+  expect_equal(as.numeric(gt$widths)[2], 5 * 4)
+  # labels follow their lanes
+  header <- gt$grobs[[which(gt$layout$name == "header-1")]]
+  expect_equal(header$label, c("d", "c", "b", "a"))
+  # removed and reordered lanes still use membrane numbers; the flip comes last
+  both <- flipped |> remove_lanes(2) |> reorder_lanes(c(1, 4, 3, 5))
+  expect_equal(tidygels:::kept_lanes(both), c(5L, 3L, 4L, 1L))
+  expect_equal(tidygels:::lane_runs(both), list(5L, 3L, 4L, 1L))
+  expect_equal(tidygels:::kept_lanes(flip_gel(flipped, FALSE)), 1:5)
+  expect_error(flip_gel(gel, NA), "TRUE")
+})

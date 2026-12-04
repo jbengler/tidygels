@@ -332,6 +332,15 @@ rearrangement in the figure legend.
 gel |> reorder_lanes(c(8:13, 7, 1:6))
 ```
 
+**Flipping.** `flip_gel()` mirrors the whole gel left to right, for a
+membrane loaded or imaged the other way round. Lanes keep their labels, and
+neighbours stay neighbours, so there are no splices. State it in the figure
+legend.
+
+```{r flip, warning = FALSE}
+gel |> flip_gel()
+```
+
 ### 5. Save
 
 ```{r save, eval = FALSE}

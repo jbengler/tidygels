@@ -125,7 +125,7 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
 
 build_strip <- function(gel, strip, runs, lane_width) {
   image <- gel$images[gel$images$name == strip$image, ]
-  d <- strip_display(strip, image, runs, ladder_lanes(gel))
+  d <- strip_display(strip, image, runs, ladder_lanes(gel), mirror = isTRUE(gel$flipped))
   list(
     id = strip_id(strip),
     grey = d$grey,
@@ -203,7 +203,9 @@ ladder_unit <- function(gel) {
 lane_positions <- function(gel, lw, gap) {
   keep <- kept_lanes(gel)
   w <- figure_widths(gel)[keep] * lw
-  splice <- c(0, as.numeric(diff(keep) != 1))
+  # a gap before the first lane of every run but the first
+  starts <- cumsum(lengths(lane_runs(gel)))
+  splice <- as.numeric(seq_along(keep) %in% (starts[-length(starts)] + 1))
   x0 <- cumsum(c(0, w[-length(w)])) + cumsum(splice) * gap
   list(lane = keep, x0 = x0, x1 = x0 + w, width = x0[length(x0)] + w[length(w)])
 }

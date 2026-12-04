@@ -52,6 +52,7 @@ tidygel <- function(images, n_lanes, geometry = NULL) {
       lanes = tibble::tibble(lane = rep("", n_lanes)),
       removed = integer(),
       order = NULL,
+      flipped = FALSE,
       strips = list(),
       ladders = list(),
       ladder_show = NULL,
@@ -205,6 +206,41 @@ reorder_lanes <- function(gel, lanes) {
   gel
 }
 
+#' Flip a gel left to right
+#'
+#' Mirrors the whole gel: every strip is shown mirrored, so the last lane of
+#' the membrane comes first, and the bands within each lane are mirrored
+#' too. Lanes keep their labels and the header follows them. Lanes that are
+#' neighbours on the membrane stay neighbours, so no splices appear (unlike
+#' reversing the lanes with [reorder_lanes()]). Use it for a membrane that
+#' was loaded or imaged the other way round.
+#'
+#' The flip is applied last, after [remove_lanes()] and [reorder_lanes()],
+#' which still use the lane numbers of the membrane. Lines are drawn on the
+#' original images as before ([draw_strips()]), and the source data
+#' ([save_source_data()]) shows the original images, with the lanes of every
+#' crop box numbered by their position in the figure. Say in the figure
+#' legend that the gel is shown mirrored.
+#'
+#' @param gel A [tidygel()].
+#' @param flip `TRUE` to flip the gel, `FALSE` to show it as it is on the
+#'   membrane again.
+#'
+#' @returns The gel, flipped.
+#' @examples
+#' \dontrun{
+#' gel |> flip_gel()
+#' }
+#' @export
+flip_gel <- function(gel, flip = TRUE) {
+  check_tidygel(gel)
+  if (!rlang::is_bool(flip)) {
+    cli::cli_abort("{.arg flip} must be {.code TRUE} or {.code FALSE}.")
+  }
+  gel$flipped <- flip
+  gel
+}
+
 #' Test if an object is a gel
 #'
 #' @param x An object.
@@ -277,17 +313,22 @@ check_lanes <- function(lanes, call = rlang::caller_env()) {
 
 n_lanes <- function(gel) nrow(gel$lanes)
 
-# Lanes shown in the figure, in the figure's order.
-kept_lanes <- function(gel) setdiff(gel$order %||% seq_len(n_lanes(gel)), gel$removed)
+# Lanes shown in the figure, in the figure's order (flip_gel() reverses it).
+kept_lanes <- function(gel) {
+  k <- setdiff(gel$order %||% seq_len(n_lanes(gel)), gel$removed)
+  if (isTRUE(gel$flipped)) rev(k) else k
+}
 
 # Are the lanes shown in another order than on the membrane?
 is_reordered <- function(gel) is.unsorted(kept_lanes(gel))
 
 # Runs of lanes that are neighbours on the membrane, in the figure's order,
-# as a list of lane numbers; splices go between them.
+# as a list of lane numbers; splices go between them. In a flipped gel,
+# neighbours run from right to left (5, 4, 3).
 lane_runs <- function(gel) {
   k <- kept_lanes(gel)
-  unname(split(k, cumsum(c(1, diff(k) != 1))))
+  step <- if (isTRUE(gel$flipped)) -1 else 1
+  unname(split(k, cumsum(c(1, diff(k) != step))))
 }
 
 # Relative widths of all lanes in the figure, with a mean of 1: from the

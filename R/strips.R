@@ -305,8 +305,9 @@ strip_corners <- function(strip, image) {
 # its left to its right border: nothing inside it is stretched. `nearest`
 # samples the nearest pixel instead, to count saturated pixels. The columns
 # of all runs are joined; attributes say which run and which lane each
-# column belongs to.
-strip_pixels <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), nearest = FALSE) {
+# column belongs to. `mirror` mirrors each run left to right (flip_gel()).
+strip_pixels <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), nearest = FALSE,
+                         mirror = FALSE) {
   fr <- strip_frame(strip, image)
   m <- image_pixels(image)
   h <- max(1L, round(fr$above + fr$below))
@@ -318,7 +319,8 @@ strip_pixels <- function(strip, image, runs = list(seq_len(length(strip$edges) -
     u <- u0 + (seq_len(cw) - 0.5) * (u1 - u0) / cw
     p <- frame_to_image(fr, rep(u, each = h), rep(v, times = cw))
     vals <- if (nearest) nearest_px(m, p$x, p$y) else bilinear(m, p$x, p$y)
-    list(m = matrix(vals, h, cw), lane = findInterval(u, fr$edges, all.inside = TRUE))
+    o <- if (mirror) rev(seq_len(cw)) else seq_len(cw)
+    list(m = matrix(vals, h, cw)[, o, drop = FALSE], lane = findInterval(u, fr$edges, all.inside = TRUE)[o])
   })
   out <- do.call(cbind, lapply(parts, `[[`, "m"))
   attr(out, "lane") <- unlist(lapply(parts, `[[`, "lane"))

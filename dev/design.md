@@ -370,6 +370,20 @@ and prints code. Working name to be decided (see open questions).
   `adjust_exposure()` call from it is possible later. Gamma and local
   contrast are left out.
 
+## Flipping a gel (2026-12-04)
+
+`flip_gel()` mirrors the whole gel left to right: the figure shows the lanes
+in reverse order and every run of lanes is mirrored, so neighbours stay
+neighbours and no splices appear (unlike `reorder_lanes(n:1)`). It is a gel
+verb, not a membrane verb: all strips must stay in sync with one set of lane
+labels, so they can only be flipped together. A per-membrane flip (one image
+taken the other way round) was discussed and left out. The flip is applied
+after `remove_lanes()` / `reorder_lanes()`, which keep membrane numbers.
+Lines and the geometry folder stay in original image coordinates; the source
+data shows the original images with figure positions numbered in the crop
+boxes. Inverting brightness stays per strip (`adjust_exposure(invert = )`,
+automatic by default); no `add_strip(inverted = )`.
+
 ## Geometry file (implemented, 2026-12-04)
 
 Pasting the gadget's code into the script is the weak spot of the workflow.

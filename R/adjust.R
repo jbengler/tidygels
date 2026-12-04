@@ -69,8 +69,9 @@ resolve_limit <- function(x, values) {
 
 # Grey levels of a strip for display (0 = black, 1 = white), with the
 # resolved display range, orientation and share of saturated pixels.
-strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), ladder = NULL) {
-  v <- strip_pixels(strip, image, runs)
+strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), ladder = NULL,
+                          mirror = FALSE) {
+  v <- strip_pixels(strip, image, runs, mirror = mirror)
   ex <- strip$exposure
   lo <- resolve_limit(ex$min, v)
   hi <- resolve_limit(ex$max, v)
@@ -86,7 +87,7 @@ strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) 
   if (invert) g <- 1 - g
   attributes(g) <- attributes(v)
   # saturation at the band side of the file's range
-  raw <- strip_pixels(strip, image, runs, nearest = TRUE)
+  raw <- strip_pixels(strip, image, runs, nearest = TRUE, mirror = mirror)
   # shown dark = bands: with invert, high values are bands
   extreme <- if (invert) image$max_value else 0
   # ladder lanes are often saturated and don't matter
