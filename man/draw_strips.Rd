@@ -33,18 +33,41 @@ the gadget only points.
 }
 \details{
 \itemize{
-\item \strong{Line tool}: click the centre of the first lane, then the centre of
-the last lane. Each line becomes one strip; the box shows the region that
-will be cut out, with ticks at the lane centres. Click the end of a line
-to select it, then click where it should go. The height and all other
-settings of a strip stay in the code.
+\item \strong{Line tool}: click the outer edge of the first band (on the left),
+then the outer edge of the last band (on the right). Each line becomes
+one strip; the box shows the region that will be cut out, divided into
+lanes. Drag a lane divider where it doesn't sit between the lanes; the
+call then gets \code{borders}. Dividers of the first strip are taken over by
+later strips and place the lane labels, so fix them there first. Instead
+of two clicks, you can also drag from one edge to the other. Drag the
+end of a line to move it, or click it and then click where it should
+go. A line runs from the first to the last lane; if the outer lanes
+have no band to click on (ladder lanes, for example), add \code{span} to the
+printed call. The height and all other settings of a strip stay in the
+code.
 \item \strong{Ladder tool}: choose the ladder and the size of the first band you
 mark, then click the ladder bands from top to bottom. The size of each
-mark is written next to it. Click a mark to select it; "Skip a band"
-moves the sizes of the selected mark and all marks below it by one band,
-for a band that is faint, merged or cut off.
-\item \strong{High contrast} only changes the display in the gadget, to find faint
-bands. It never reaches the figure.
+mark is written next to it. Drag a mark to move it, and click it to
+select it. Changing the ladder or the first size applies to the marks
+of the image shown.
+\item \strong{Keys}, for the selected line end or mark: the arrow keys move it by
+one pixel, Backspace (or Delete) deletes the line or the mark, Esc
+deselects or cancels a started line. For a mark, S skips a band (the
+sizes of the mark and all marks below it move on by one band, for a
+band that is faint, merged or cut off), and Shift+S undoes it. The line
+under the controls says what can be done.
+\item \strong{Membrane and image}: choose the membrane in the list, and its image
+(a channel, the white-light image) with the buttons below it. Images of
+one membrane (the same \code{membrane}, see \code{\link[=read_blots]{read_blots()}}) show each
+other's ladder marks, lighter, and strips, faint. Mark each
+band on the image where it is visible: the marks are pooled. Marks of
+other images can be moved and changed too; new marks go to the image
+shown.
+\item \strong{Display range}: the two handles set the values shown as black and
+as white, to find faint bands or the ladder on a white-light image;
+"Auto" sets them to the 0.5 \% and 99.5 \% percentiles of the image. Each
+image keeps its own range. It only changes the display in the gadget
+and never reaches the figure (see \code{\link[=adjust_exposure]{adjust_exposure()}} for that).
 }
 
 Calling \code{draw_strips()} on a gel that already has strips and ladders shows
@@ -55,7 +78,7 @@ place of the earlier calls.
 \examples{
 \dontrun{
 images <- read_blots("blots")
-tidygel(images, lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
+tidygel(images, n_lanes = 5) |>
   draw_strips()
 }
 }

@@ -69,8 +69,8 @@ resolve_limit <- function(x, values) {
 
 # Grey levels of a strip for display (0 = black, 1 = white), with the
 # resolved display range, orientation and share of saturated pixels.
-strip_display <- function(strip, image, ladder = NULL) {
-  v <- strip_pixels(strip, image)
+strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), ladder = NULL) {
+  v <- strip_pixels(strip, image, runs)
   ex <- strip$exposure
   lo <- resolve_limit(ex$min, v)
   hi <- resolve_limit(ex$max, v)
@@ -84,14 +84,14 @@ strip_display <- function(strip, image, ladder = NULL) {
   invert <- if (is.na(ex$invert)) (bg - lo) < (hi - bg) else ex$invert
   g <- pmin(pmax((v - lo) / (hi - lo), 0), 1)
   if (invert) g <- 1 - g
+  attributes(g) <- attributes(v)
   # saturation at the band side of the file's range
-  raw <- strip_pixels(strip, image, nearest = TRUE)
+  raw <- strip_pixels(strip, image, runs, nearest = TRUE)
   # shown dark = bands: with invert, high values are bands
   extreme <- if (invert) image$max_value else 0
   # ladder lanes are often saturated and don't matter
   if (any(ladder)) {
-    lane_of_col <- rep(seq_along(ladder), each = ncol(raw) / length(ladder))
-    raw <- raw[, !ladder[lane_of_col], drop = FALSE]
+    raw <- raw[, !ladder[attr(raw, "lane")], drop = FALSE]
   }
   list(grey = g, min = lo, max = hi, invert = invert, saturated = if (length(raw)) mean(raw == extreme) else 0)
 }
@@ -99,18 +99,18 @@ strip_display <- function(strip, image, ladder = NULL) {
 #' Adjust the size of a gel
 #'
 #' The size of a gel follows from the width of its lanes: all strips are as
-#' wide as the number of lanes times the lane width, and their heights are
-#' given in lanes (see [add_strip()]). Labels and markers are added around
-#' the strips.
+#' wide as the lanes shown times the lane width, and their heights are given
+#' in lanes (see [add_strip()]). Labels and markers are added around the
+#' strips.
 #'
 #' @param gel A [tidygel()].
-#' @param width Width of the strips (all lanes together). Sets the lane width
-#'   to `width` divided by the number of lanes.
+#' @param width Width of the strips (all lanes shown, together). Sets the
+#'   lane width to fit.
 #' @param height Not supported for gels: their height follows from the
 #'   strips. Must be `NULL`.
 #' @param units Units of `width`, `lane_width` and `gap`: `"mm"`, `"cm"` or
 #'   `"in"`.
-#' @param lane_width Width of one lane. Default: 4 mm (see
+#' @param lane_width Width of an average lane. Default: 4 mm (see
 #'   [tidygels_options()]).
 #' @param gap Vertical gap between strips. Default: 1 mm.
 #' @param ... Not used; an error if anything is given.
@@ -141,11 +141,15 @@ adjust_size <- function(gel, width = NULL, height = NULL, units = c("mm", "cm", 
   }
   if (!is.null(width)) {
     check_length(width, "width", rlang::current_env())
-    gel$style$lane_width <- width * f / n_lanes(gel)
+    # lanes get their widths from the strips, so the lane width is resolved
+    # when the gel is drawn
+    gel$style$width <- width * f
+    gel$style$lane_width <- NULL
   }
   if (!is.null(lane_width)) {
     check_length(lane_width, "lane_width", rlang::current_env())
     gel$style$lane_width <- lane_width * f
+    gel$style$width <- NULL
   }
   if (!is.null(gap)) {
     check_length(gap, "gap", rlang::current_env(), zero = TRUE)
@@ -185,22 +189,35 @@ adjust_lane_labels <- function(gel, angle = NULL, fontsize = NULL) {
 #' @param lane_width Width of one lane in mm. Package default: 4.
 #' @param gap Vertical gap between strips in mm. Package default: 1.
 #' @param fontsize Font size in points. Package default: 7.
+#' @param border Draw a thin black line around each strip. Package default:
+#'   `TRUE`.
 #'
 #' @returns The previous options, invisibly, as a list for [options()].
 #' @export
-tidygels_options <- function(lane_width = NULL, gap = NULL, fontsize = NULL) {
+tidygels_options <- function(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL) {
   if (!is.null(lane_width)) check_length(lane_width, "lane_width", rlang::current_env())
   if (!is.null(gap)) check_length(gap, "gap", rlang::current_env(), zero = TRUE)
   if (!is.null(fontsize)) check_length(fontsize, "fontsize", rlang::current_env())
-  invisible(options(tidygels.lane_width = lane_width, tidygels.gap = gap, tidygels.fontsize = fontsize))
+  if (!is.null(border) && !rlang::is_bool(border)) {
+    cli::cli_abort("{.arg border} must be {.code TRUE} or {.code FALSE}.")
+  }
+  invisible(options(
+    tidygels.lane_width = lane_width, tidygels.gap = gap, tidygels.fontsize = fontsize,
+    tidygels.border = border
+  ))
 }
 
 gel_style <- function(gel) {
+  lw <- gel$style$lane_width %||% getOption("tidygels.lane_width", 4)
+  if (!is.null(gel$style$width)) {
+    lw <- gel$style$width / sum(figure_widths(gel)[kept_lanes(gel)])
+  }
   list(
-    lane_width = gel$style$lane_width %||% getOption("tidygels.lane_width", 4),
+    lane_width = lw,
     gap = gel$style$gap %||% getOption("tidygels.gap", 1),
     fontsize = gel$style$fontsize %||% getOption("tidygels.fontsize", 7),
-    lane_angle = gel$style$lane_angle
+    lane_angle = gel$style$lane_angle,
+    border = getOption("tidygels.border", TRUE)
   )
 }
 

@@ -1,14 +1,20 @@
 #' Show the strips on the original images
 #'
 #' `preview_strips()` draws each image that strips or ladders were taken from,
-#' with the lines, the lane centres, the crop boxes and the ladder marks, to
-#' check the numbers in [add_strip()] and [add_ladder()].
+#' with the lines, the lane borders, the crop boxes and the ladder marks, to
+#' check the numbers in [add_strip()] and [add_ladder()]. Each image shows
+#' the ladder marks of its whole membrane; marks made on another image of
+#' the membrane are lighter.
 #'
 #' `save_source_data()` saves the same overview without the construction
 #' lines, as journals request it with the source data of a blot: every
 #' original image uncropped, with the crop box of every strip marked and
 #' labelled. Images are shown with their full range (unchanged values), in
-#' the same orientation as in the figure.
+#' the same orientation as in the figure, with the ladder marks of the
+#' membrane, including those marked on its white-light image. Lanes left
+#' out with [remove_lanes()] are marked with a cross. When lanes are shown
+#' in another order ([reorder_lanes()]), each lane of a crop box is
+#' numbered by its position in the figure.
 #'
 #' @param gel A [tidygel()].
 #' @param images Names of the images to show. By default all images that
@@ -48,7 +54,7 @@ save_source_data <- function(gel, filename, images = NULL, width = 180, ncol = N
 used_images <- function(gel) {
   unique(c(
     vapply(gel$strips, `[[`, character(1), "image"),
-    unlist(lapply(gel$ladders, `[[`, "image"))
+    vapply(gel$ladders, `[[`, character(1), "image")
   ))
 }
 
@@ -135,30 +141,50 @@ image_overview_grobs <- function(gel, image, construction, max_px, fs) {
     if (construction) {
       fr <- strip_frame(s, image)
       p0 <- frame_to_image(fr, 0, 0)
-      p1 <- frame_to_image(fr, (s$n_lanes - 1) * fr$spacing, 0)
+      p1 <- frame_to_image(fr, fr$len, 0)
       out <- c(out, list(grid::segmentsGrob(
         npc_x(p0$x), npc_y(p0$y), npc_x(p1$x), npc_y(p1$y),
         gp = grid::gpar(col = col, lwd = 0.7, lty = 2)
       )))
-      u <- (seq_len(s$n_lanes) - 1) * fr$spacing
-      shown <- seq_len(s$n_lanes) %in% s$lanes
+      # lane borders
+      u <- lane_left(fr, seq_len(fr$n_lanes + 1))
       t <- min(fr$above, fr$below, fr$spacing) * 0.4
       a <- frame_to_image(fr, u, -t)
       b <- frame_to_image(fr, u, t)
       out <- c(out, list(grid::segmentsGrob(
-        npc_x(a$x), npc_y(a$y), npc_x(b$x), npc_y(b$y),
-        gp = grid::gpar(col = ifelse(shown, col, "grey50"), lwd = 0.7)
+        npc_x(a$x), npc_y(a$y), npc_x(b$x), npc_y(b$y), gp = grid::gpar(col = col, lwd = 0.7)
+      )))
+    }
+    # removed lanes, also in the source data
+    hidden <- gel$removed
+    if (length(hidden) > 0) {
+      fr <- strip_frame(s, image)
+      c0 <- frame_to_image(fr, (lane_left(fr, hidden) + lane_left(fr, hidden + 1)) / 2, 0)
+      out <- c(out, list(grid::pointsGrob(
+        npc_x(c0$x), npc_y(c0$y), pch = 4, size = grid::unit(1.5, "mm"), gp = grid::gpar(col = "grey40", lwd = 0.7)
+      )))
+    }
+    # reordered lanes: their position in the figure, to trace them back
+    if (is_reordered(gel)) {
+      fr <- strip_frame(s, image)
+      k <- kept_lanes(gel)
+      c1 <- frame_to_image(fr, (lane_left(fr, k) + lane_left(fr, k + 1)) / 2, -fr$above * 0.6)
+      out <- c(out, list(grid::textGrob(
+        seq_along(k), x = npc_x(c1$x), y = npc_y(c1$y), rot = fr$angle,
+        gp = grid::gpar(fontsize = fs * 0.7, col = col, fontface = "bold")
       )))
     }
   }
-  for (l in gel$ladders) {
-    if (!image$name %in% l$image) next
-    col_l <- "#1B6CA8"
+  # the membrane's ladder marks, also those marked on its other images
+  # (lighter)
+  m <- membrane_marks(gel, image$name, all = TRUE)
+  if (nrow(m) > 0) {
+    col_l <- ifelse(m$image == image$name, "#1B6CA8", "#7FA9CC")
     out <- c(out, list(
-      grid::pointsGrob(l$x, 1 - l$y, pch = 3, size = grid::unit(1.5, "mm"), gp = grid::gpar(col = col_l, lwd = 0.7)),
+      grid::pointsGrob(m$x, 1 - m$y, pch = 3, size = grid::unit(1.5, "mm"), gp = grid::gpar(col = col_l, lwd = 0.7)),
       grid::textGrob(
-        ifelse(is.na(l$sizes), "", format_size(l$sizes)), x = grid::unit(l$x, "npc") + grid::unit(1.2, "mm"),
-        y = 1 - l$y, hjust = 0, gp = grid::gpar(fontsize = fs * 0.8, col = col_l)
+        ifelse(is.na(m$size), "", format_size(m$size)), x = grid::unit(m$x, "npc") + grid::unit(1.2, "mm"),
+        y = 1 - m$y, hjust = 0, gp = grid::gpar(fontsize = fs * 0.8, col = col_l)
       )
     ))
   }

@@ -13,8 +13,8 @@ add_strip(
   above = NULL,
   below = NULL,
   label = image,
-  lanes = NULL,
-  n_lanes = NULL
+  borders = NULL,
+  span = NULL
 )
 }
 \arguments{
@@ -23,9 +23,10 @@ add_strip(
 \item{image}{Name of the image to cut the strip from (column \code{name} of the
 images).}
 
-\item{from, to}{Centres of the first and the last lane, as \code{c(x, y)} in
-relative coordinates of the image: \code{0} is the left or top edge, \code{1} the
-right or bottom edge.}
+\item{from, to}{Outer edges of the first and the last lane, as \code{c(x, y)}
+in relative coordinates of the image: \code{0} is the left or top edge, \code{1}
+the right or bottom edge. Band edges are easy to see, so click the outer
+edge of the first band and of the last band.}
 
 \item{height}{Height of the strip, in lanes, centred on the line.}
 
@@ -37,35 +38,47 @@ that are not centred in the region to show. Each defaults to half of
 antibody. Defaults to the image name; \code{NA} for none. Strips are referred
 to by their label (or image name), so it must be unique in a gel.}
 
-\item{lanes}{Which lanes of the membrane to show, as positions along the
-line (\code{1} = the lane at \code{from}), one per lane of the gel. Lanes that are
-left out or reordered are separated by splice lines. By default, the
-gel's lanes in order.}
+\item{borders}{Dividers between the lanes the line runs across, as
+positions along the line: \code{0} is \code{from}, \code{1} is \code{to}. One less than the
+number of lanes in \code{span}, increasing. By default the first strip's
+dividers, or equal lanes for the first strip.}
 
-\item{n_lanes}{Number of lanes on the membrane between \code{from} and \code{to}
-(both included). Defaults to the largest of \code{lanes}.}
+\item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
+default the line spans all lanes. Use it when the outer lanes have no
+band to click on, for example ladder lanes: with \code{span = c(2, 14)}, the
+line runs from the outer edge of the band in lane 2 to the outer edge of
+the band in lane 14, and lane 1 is added on the left, as wide as an
+average lane of the line.}
 }
 \value{
 The gel with the strip added.
 }
 \description{
 Cuts a strip out of an image and adds it to the bottom of the gel. The
-strip is defined by one line drawn across the bands, from the centre of
-the first lane to the centre of the last lane. The line sets the strip's
-angle, its horizontal centre line and its width: lanes are spaced evenly
-along the line, and the strip extends half a lane beyond each end. Use
-\code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse; it prints the matching
-\code{add_strip()} calls.
+strip is defined by one line drawn across the bands, from the outer edge
+of the band in the first lane (on the left) to the outer edge of the band
+in the last lane (on the right). The line sets the strip's angle, its
+horizontal centre line and its width: the strip spans exactly the line.
+Use \code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse; it prints the
+matching \code{add_strip()} calls.
 }
 \details{
+Lanes are rarely equally wide. Dividers between the lanes are placed
+along the line: by default, the first strip divides its line into equal
+lanes, and later strips take over the first strip's dividers. Give
+\code{borders} (or drag the dividers in \code{\link[=draw_strips]{draw_strips()}}) where they don't fit.
+The first strip's dividers place the lane labels. The strip itself is
+never stretched: other strips are scaled as a whole to the width of the
+figure, and a warning tells you if their lanes are off from the first
+strip's.
+
 The direction of the line sets the orientation of the strip. Drawn from
 left to right, the strip is shown as it is in the image; drawn from right
 to left, it is rotated by 180 degrees, for a membrane that was scanned
 upside down.
 
 Heights are given in lanes: \code{height = 2} makes the strip twice as tall as
-one lane is wide, whatever the resolution of the image. In the figure,
-one lane is as wide as the gel's lane width (see \code{\link[=adjust_size]{adjust_size()}}).
+an average lane is wide, whatever the resolution of the image.
 }
 \examples{
 \dontrun{
@@ -73,8 +86,9 @@ gel |>
   add_strip("pStat1", from = c(0.12, 0.43), to = c(0.88, 0.45), height = 2) |>
   add_strip("Vinculin", from = c(0.10, 0.62), to = c(0.86, 0.60), above = 1, below = 0.5)
 
-# a membrane with 14 lanes, of which lanes 6 to 8 are left out
+# a narrower lane in the middle of five
 gel |>
-  add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5), lanes = c(1:5, 9:14))
+  add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5),
+            borders = c(0.22, 0.44, 0.56, 0.78))
 }
 }

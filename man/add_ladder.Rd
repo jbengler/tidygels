@@ -18,8 +18,7 @@ add_ladder(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{image}{Name of the image the bands were marked on, and of other
-images showing the same field of view (see the section below).}
+\item{image}{Name of the image the bands were marked on.}
 
 \item{x, y}{Positions of the bands, in relative coordinates of the image,
 one per band, usually from top to bottom.}
@@ -36,14 +35,15 @@ inside a strip. Journals usually prefer a few.}
 }
 \value{
 The gel with the ladder added. A new ladder for an image replaces
-the earlier one.
+the earlier one for that image; ladders on other images of the membrane
+are kept.
 }
 \description{
 Marks the bands of a ladder (molecular weight or DNA size marker) on an
-image. The marks belong to the image, not to a strip: every strip cut from
-the image shows the marks that fall inside it, as ticks with sizes on its
-left side. Use \code{\link[=draw_strips]{draw_strips()}} to click the bands; it prints the matching
-\code{add_ladder()} call.
+image. The marks belong to the membrane, not to a strip: every strip cut
+from an image of the same membrane shows the marks that fall inside it, as
+ticks with sizes on its left side. Use \code{\link[=draw_strips]{draw_strips()}} to click the bands;
+it prints the matching \code{add_ladder()} call.
 }
 \details{
 Sizes are either given directly with \code{sizes}, or taken from a ladder of
@@ -53,20 +53,21 @@ the ladder. With both \code{ladder} and \code{sizes}, the sizes are checked agai
 the ladder, which is how \code{\link[=draw_strips]{draw_strips()}} prints the call: bands that were
 skipped (faint, merged or cut off) are simply missing from \code{sizes}.
 }
-\section{Several images}{
- When the marker is only visible in another image
-of the same membrane, for example the white-light image of a
-chemiluminescence blot, give the names of all images that show the same
-field of view in \code{image}: the marks are then used for strips from all of
-them. This only works if the membrane has not moved between the images.
-Positions are relative, so images of the same field of view at
-different resolutions are fine.
+\section{Several images of a membrane}{
+ Images with the same \code{membrane}
+(see \code{\link[=read_blots]{read_blots()}}) pool their ladder marks. Mark each band on the
+image where it is visible, with one \code{add_ladder()} call per image: for
+example the coloured bands of a prestained ladder in the red and the
+green channel of a fluorescent scan, or the whole ladder on the
+white-light image of a chemiluminescence blot, whose signal image does
+not show it. Strips from any image of the membrane show all its marks.
+A size marked on several images is placed at the mean position.
 }
 
 \examples{
 \dontrun{
 gel |>
-  add_ladder(c("white", "pStat1"), ladder = "Precision Plus Protein",
+  add_ladder("pStat1_white", ladder = "Precision Plus Protein",
              x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
              sizes = c(150, 100, 75), show = c(100, 75))
 }

@@ -16,11 +16,16 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   gp_text <- grid::gpar(fontsize = fs)
   line_mm <- fs * pt_to_mm
   lwd <- 0.5
-  G <- n_lanes(gel)
   lw <- st$lane_width
-  W <- G * lw
-  strips <- lapply(gel$strips, function(s) build_strip(gel, s, lw))
+  runs <- lane_runs(gel)
+  # x of each run in the figure, as fractions of the strips' width
+  fw <- figure_widths(gel)
+  run_w <- vapply(runs, function(r) sum(fw[r]), numeric(1))
+  run_x <- c(0, cumsum(run_w)) / sum(run_w)
+  W <- sum(run_w) * lw
+  strips <- lapply(gel$strips, function(s) build_strip(gel, s, runs, lw))
   warn_strips(strips)
+  warn_lanes(gel)
 
   # columns: markers, strips, labels
   marks <- unlist(lapply(strips, function(b) if (!is.null(b$marks)) format_size(b$marks$size)))
@@ -69,17 +74,25 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   for (i in seq_along(strips)) {
     b <- strips[[i]]
     row <- strip_rows[i]
-    raster <- grid::rasterGrob(
-      grDevices::as.raster(b$grey), width = grid::unit(1, "npc"), height = grid::unit(1, "npc"),
-      interpolate = FALSE
-    )
-    splices <- if (length(b$splices) > 0) {
-      x <- b$splices / G
+    rasters <- lapply(seq_along(runs), function(k) {
+      grid::rasterGrob(
+        grDevices::as.raster(b$grey[, attr(b$grey, "run") == k, drop = FALSE]),
+        x = run_x[k], width = run_x[k + 1] - run_x[k], hjust = 0,
+        height = grid::unit(1, "npc"), interpolate = FALSE
+      )
+    })
+    splices <- if (length(runs) > 1) {
+      x <- run_x[2:length(runs)]
       grid::segmentsGrob(x0 = x, x1 = x, y0 = 0, y1 = 1, gp = grid::gpar(col = "black", lwd = lwd))
     } else {
       grid::nullGrob()
     }
-    gt <- gtable::gtable_add_grob(gt, grid::gTree(children = grid::gList(raster, splices)),
+    border <- if (st$border) {
+      grid::rectGrob(gp = grid::gpar(fill = NA, col = "black", lwd = lwd))
+    } else {
+      grid::nullGrob()
+    }
+    gt <- gtable::gtable_add_grob(gt, grid::gTree(children = do.call(grid::gList, c(rasters, list(splices, border)))),
                                   t = row, l = 2, name = paste0("panel-", i))
     if (!is.null(b$marks)) {
       y <- 1 - b$marks$pos
@@ -106,19 +119,43 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   gt
 }
 
-build_strip <- function(gel, strip, lane_width) {
+build_strip <- function(gel, strip, runs, lane_width) {
   image <- gel$images[gel$images$name == strip$image, ]
-  d <- strip_display(strip, image, ladder_lanes(gel))
+  d <- strip_display(strip, image, runs, ladder_lanes(gel))
   list(
     id = strip_id(strip),
     grey = d$grey,
     height = (strip$above + strip$below) * lane_width,
-    splices = splice_positions(strip),
     marks = strip_marks(gel, strip),
     saturated = d$saturated,
-    outside = strip_outside(strip, image),
+    outside = strip_outside(strip, image, kept_lanes(gel)),
     max_value = image$max_value
   )
+}
+
+# Strips whose lanes are off from the first strip's, which place the lane
+# labels: by more than a quarter of a lane, compared within each strip's line.
+warn_lanes <- function(gel, tol = 0.25) {
+  if (length(gel$strips) < 2) {
+    return(invisible())
+  }
+  first <- gel$strips[[1]]$edges
+  off <- vapply(gel$strips[-1], function(s) {
+    i <- s$span[1]:(s$span[2] + 1)
+    ref <- strip_edges(n_lanes(gel), s$span, first = first)[i]
+    max(abs(s$edges[i] - ref)) * (length(i) - 1)
+  }, numeric(1))
+  bad <- off > tol
+  if (any(bad)) {
+    ids <- vapply(gel$strips[-1][bad], strip_id, character(1))
+    msg <- sprintf("%s: up to %s lane", ids, formatC(off[bad], digits = 2, format = "f"))
+    cli::cli_warn(c(
+      "{cli::qty(sum(bad))}Strip{?s} with lanes off from the first strip's (which place the lane labels):",
+      stats::setNames(msg, rep("*", length(msg))),
+      "i" = "Check the lane dividers with {.fn preview_strips} or {.fn draw_strips}."
+    ), call = NULL)
+  }
+  invisible()
 }
 
 warn_strips <- function(strips) {
@@ -157,8 +194,11 @@ ladder_unit <- function(gel) {
 # Header levels, from top to bottom. All but the last join neighbouring lanes
 # with the same label and underline them; the last labels single lanes.
 header_rows <- function(gel, lw, fs, angle) {
-  lanes <- as.data.frame(gel$lanes)
-  G <- nrow(lanes)
+  keep <- kept_lanes(gel)
+  lanes <- as.data.frame(gel$lanes)[keep, , drop = FALSE]
+  gw <- figure_widths(gel)[keep]
+  cum <- c(0, cumsum(gw))
+  tot <- sum(gw)
   gp <- grid::gpar(fontsize = fs)
   line_mm <- fs * pt_to_mm
   rows <- list()
@@ -171,9 +211,9 @@ header_rows <- function(gel, lw, fs, angle) {
       grobs <- list()
       for (j in seq_along(r$values)) {
         if (is.na(r$values[j]) || !nzchar(r$values[j])) next
-        x0 <- (r$start[j] - 1) / G
-        x1 <- (r$end[j]) / G
-        inset <- 0.4 / (G * lw)
+        x0 <- cum[r$start[j]] / tot
+        x1 <- cum[r$end[j] + 1] / tot
+        inset <- 0.4 / (tot * lw)
         grobs <- c(grobs, list(
           grid::textGrob(r$values[j], x = (x0 + x1) / 2, y = grid::unit(1.2, "mm"), vjust = 0, gp = gp),
           grid::segmentsGrob(x0 = x0 + inset, x1 = x1 - inset, y0 = grid::unit(0.6, "mm"),
@@ -187,8 +227,8 @@ header_rows <- function(gel, lw, fs, angle) {
     } else {
       show <- !is.na(labs) & nzchar(labs)
       widths <- text_mm(labs[show], fs)
-      a <- angle %||% (if (any(widths > lw * 0.95)) 90 else 0)
-      x <- (which(show) - 0.5) / G
+      a <- angle %||% (if (any(widths > lw * gw[show] * 0.95)) 90 else 0)
+      x <- (cum[which(show)] + gw[show] / 2) / tot
       y <- grid::unit(0.8, "mm")
       g <- if (a == 0) {
         grid::textGrob(labs[show], x = x, y = y, vjust = 0, gp = gp)

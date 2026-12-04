@@ -4,42 +4,36 @@
 \alias{tidygel}
 \title{Start a gel figure}
 \usage{
-tidygel(images, lanes)
+tidygel(images, n_lanes)
 }
 \arguments{
 \item{images}{A data frame of images from \code{\link[=read_blots]{read_blots()}}, with unique
-names.}
+names. Images with the same \code{membrane} share their ladder marks (see
+\code{\link[=read_blots]{read_blots()}}); without this column, every image is its own membrane.}
 
-\item{lanes}{The lanes of the gel, from left to right:
-\itemize{
-\item a character vector of lane labels. Its length is the number of lanes.
-\item a data frame with one column per header level, from top to bottom, and
-one row per lane. In all levels but the last, neighbouring lanes with
-the same label are joined to one group label with a line underneath,
-for example the treatment above the individual samples.
-}
-
-A lane whose labels are all \code{NA} is a ladder lane: it is kept in the
-strips but gets no header. Use \code{""} for a lane without a label.}
+\item{n_lanes}{Number of lanes on the membranes, counting all lanes the
+strips run across, including ladder lanes and lanes to be left out of
+the figure with \code{\link[=remove_lanes]{remove_lanes()}}.}
 }
 \value{
 A \code{tidygel} object.
 }
 \description{
 A gel is one column of strips that share one set of lanes. Strips are cut
-out of the images with \code{\link[=add_strip]{add_strip()}}, size markers come from
-\code{\link[=add_ladder]{add_ladder()}}, and the gel is drawn when it is printed, saved with
-\code{\link[=save_gel]{save_gel()}} or placed in a 'tidylayouts' layout.
+out of the images with \code{\link[=add_strip]{add_strip()}}, lanes are labelled with
+\code{\link[=label_lanes]{label_lanes()}}, size markers come from \code{\link[=add_ladder]{add_ladder()}}, and the gel is
+drawn when it is printed, saved with \code{\link[=save_gel]{save_gel()}} or placed in a
+'tidylayouts' layout.
+}
+\details{
+Where the lanes are comes from the strips: the first strip's lane
+dividers place the lane labels (see \code{\link[=add_strip]{add_strip()}}).
 }
 \examples{
 \dontrun{
 images <- read_blots("blots")
 
-tidygel(images, lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN"))
-
-tidygel(images, lanes = data.frame(
-  siRNA = c(NA, "siCtrl", "siCtrl", "siMAVS", "siMAVS"),
-  time = c(NA, "0 h", "6 h", "0 h", "6 h")
-))
+tidygel(images, n_lanes = 5) |>
+  label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
 }
 }

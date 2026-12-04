@@ -1,10 +1,10 @@
 #' Add size markers from a ladder
 #'
 #' Marks the bands of a ladder (molecular weight or DNA size marker) on an
-#' image. The marks belong to the image, not to a strip: every strip cut from
-#' the image shows the marks that fall inside it, as ticks with sizes on its
-#' left side. Use [draw_strips()] to click the bands; it prints the matching
-#' `add_ladder()` call.
+#' image. The marks belong to the membrane, not to a strip: every strip cut
+#' from an image of the same membrane shows the marks that fall inside it, as
+#' ticks with sizes on its left side. Use [draw_strips()] to click the bands;
+#' it prints the matching `add_ladder()` call.
 #'
 #' Sizes are either given directly with `sizes`, or taken from a ladder of
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
@@ -13,17 +13,17 @@
 #' the ladder, which is how [draw_strips()] prints the call: bands that were
 #' skipped (faint, merged or cut off) are simply missing from `sizes`.
 #'
-#' @section Several images: When the marker is only visible in another image
-#'   of the same membrane, for example the white-light image of a
-#'   chemiluminescence blot, give the names of all images that show the same
-#'   field of view in `image`: the marks are then used for strips from all of
-#'   them. This only works if the membrane has not moved between the images.
-#'   Positions are relative, so images of the same field of view at
-#'   different resolutions are fine.
+#' @section Several images of a membrane: Images with the same `membrane`
+#'   (see [read_blots()]) pool their ladder marks. Mark each band on the
+#'   image where it is visible, with one `add_ladder()` call per image: for
+#'   example the coloured bands of a prestained ladder in the red and the
+#'   green channel of a fluorescent scan, or the whole ladder on the
+#'   white-light image of a chemiluminescence blot, whose signal image does
+#'   not show it. Strips from any image of the membrane show all its marks.
+#'   A size marked on several images is placed at the mean position.
 #'
 #' @param gel A [tidygel()].
-#' @param image Name of the image the bands were marked on, and of other
-#'   images showing the same field of view (see the section below).
+#' @param image Name of the image the bands were marked on.
 #' @param x,y Positions of the bands, in relative coordinates of the image,
 #'   one per band, usually from top to bottom.
 #' @param sizes Sizes of the bands, one per position. `NA` for a band that
@@ -34,11 +34,12 @@
 #'   inside a strip. Journals usually prefer a few.
 #'
 #' @returns The gel with the ladder added. A new ladder for an image replaces
-#'   the earlier one.
+#'   the earlier one for that image; ladders on other images of the membrane
+#'   are kept.
 #' @examples
 #' \dontrun{
 #' gel |>
-#'   add_ladder(c("white", "pStat1"), ladder = "Precision Plus Protein",
+#'   add_ladder("pStat1_white", ladder = "Precision Plus Protein",
 #'              x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
 #'              sizes = c(150, 100, 75), show = c(100, 75))
 #' }
@@ -47,10 +48,12 @@ add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = N
   check_tidygel(gel)
   mc <- match.call()
   args <- strip_args(mc, environment())
-  if (!is.character(image) || length(image) < 1 || !all(image %in% gel$images$name)) {
+  if (!rlang::is_string(image) || !image %in% gel$images$name) {
     cli::cli_abort(c(
-      "{.arg image} must be names of the gel's images.",
-      "i" = "Images: {.val {gel$images$name}}."
+      "{.arg image} must be the name of one of the gel's images.",
+      "i" = "Images: {.val {gel$images$name}}.",
+      "i" = if (is.character(image) && length(image) > 1)
+        "To share marks between images, give them the same {.field membrane} and mark each band where it is visible."
     ))
   }
   if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) || length(x) < 1 || anyNA(x) || anyNA(y)) {
@@ -101,7 +104,7 @@ add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = N
     unit = unit, show = show, ladder = if (is.null(entry)) NULL else entry$name, args = args
   )
   # a new ladder for an image replaces the earlier one
-  gel$ladders <- Filter(function(l) !any(l$image %in% image), gel$ladders)
+  gel$ladders <- Filter(function(l) l$image != image, gel$ladders)
   gel$ladders[[length(gel$ladders) + 1]] <- marks
   units <- unique(vapply(gel$ladders, `[[`, character(1), "unit"))
   if (length(units) > 1) {
@@ -110,23 +113,38 @@ add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = N
   gel
 }
 
+# The pooled marks of a membrane (of the image `image`), from all its
+# images: x, y (relative), size and the image each was marked on. `show`
+# filters each ladder's marks; marks without size are dropped unless
+# `all` is set.
+membrane_marks <- function(gel, image, all = FALSE) {
+  imgs <- membrane_images(gel, image)
+  parts <- lapply(Filter(function(l) l$image %in% imgs, gel$ladders), function(l) {
+    keep <- if (all) rep(TRUE, length(l$y)) else !is.na(l$sizes)
+    if (!all && !is.null(l$show)) keep <- keep & l$sizes %in% l$show
+    data.frame(x = l$x[keep], y = l$y[keep], size = l$sizes[keep], image = rep(l$image, sum(keep)))
+  })
+  do.call(rbind, c(list(data.frame(x = numeric(), y = numeric(), size = numeric(), image = character())), parts))
+}
+
 # Marks that fall inside a strip, as positions from the top of the strip
-# (0 = top edge, 1 = bottom edge).
+# (0 = top edge, 1 = bottom edge). A size marked on several images of the
+# membrane is placed at the mean position.
 strip_marks <- function(gel, strip) {
-  ladder <- Find(function(l) strip$image %in% l$image, gel$ladders)
-  if (is.null(ladder)) {
+  m <- membrane_marks(gel, strip$image)
+  if (nrow(m) == 0) {
     return(NULL)
   }
   image <- gel$images[gel$images$name == strip$image, ]
   fr <- strip_frame(strip, image)
-  p <- image_to_frame(fr, ladder$x * image$width, ladder$y * image$height)
+  p <- image_to_frame(fr, m$x * image$width, m$y * image$height)
   pos <- (p$v + fr$above) / (fr$above + fr$below)
-  keep <- pos >= 0 & pos <= 1 & !is.na(ladder$sizes)
-  if (!is.null(ladder$show)) keep <- keep & ladder$sizes %in% ladder$show
+  keep <- pos >= 0 & pos <= 1
   if (!any(keep)) {
     return(NULL)
   }
-  data.frame(pos = pos[keep], size = ladder$sizes[keep])
+  out <- stats::aggregate(list(pos = pos[keep]), list(size = m$size[keep]), mean)
+  out[order(out$pos), c("pos", "size")]
 }
 
 #' Ladders

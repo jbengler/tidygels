@@ -38,15 +38,21 @@ the drawing. \code{save_source_data()} returns \code{gel} invisibly.
 }
 \description{
 \code{preview_strips()} draws each image that strips or ladders were taken from,
-with the lines, the lane centres, the crop boxes and the ladder marks, to
-check the numbers in \code{\link[=add_strip]{add_strip()}} and \code{\link[=add_ladder]{add_ladder()}}.
+with the lines, the lane borders, the crop boxes and the ladder marks, to
+check the numbers in \code{\link[=add_strip]{add_strip()}} and \code{\link[=add_ladder]{add_ladder()}}. Each image shows
+the ladder marks of its whole membrane; marks made on another image of
+the membrane are lighter.
 }
 \details{
 \code{save_source_data()} saves the same overview without the construction
 lines, as journals request it with the source data of a blot: every
 original image uncropped, with the crop box of every strip marked and
 labelled. Images are shown with their full range (unchanged values), in
-the same orientation as in the figure.
+the same orientation as in the figure, with the ladder marks of the
+membrane, including those marked on its white-light image. Lanes left
+out with \code{\link[=remove_lanes]{remove_lanes()}} are marked with a cross. When lanes are shown
+in another order (\code{\link[=reorder_lanes]{reorder_lanes()}}), each lane of a crop box is
+numbered by its position in the figure.
 }
 \examples{
 \dontrun{

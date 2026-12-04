@@ -4,7 +4,7 @@
 \alias{tidygels_options}
 \title{Set global defaults for gels}
 \usage{
-tidygels_options(lane_width = NULL, gap = NULL, fontsize = NULL)
+tidygels_options(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL)
 }
 \arguments{
 \item{lane_width}{Width of one lane in mm. Package default: 4.}
@@ -12,6 +12,9 @@ tidygels_options(lane_width = NULL, gap = NULL, fontsize = NULL)
 \item{gap}{Vertical gap between strips in mm. Package default: 1.}
 
 \item{fontsize}{Font size in points. Package default: 7.}
+
+\item{border}{Draw a thin black line around each strip. Package default:
+\code{TRUE}.}
 }
 \value{
 The previous options, invisibly, as a list for \code{\link[=options]{options()}}.

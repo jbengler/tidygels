@@ -1,12 +1,21 @@
 #' Add a strip
 #'
 #' Cuts a strip out of an image and adds it to the bottom of the gel. The
-#' strip is defined by one line drawn across the bands, from the centre of
-#' the first lane to the centre of the last lane. The line sets the strip's
-#' angle, its horizontal centre line and its width: lanes are spaced evenly
-#' along the line, and the strip extends half a lane beyond each end. Use
-#' [draw_strips()] to draw the lines with the mouse; it prints the matching
-#' `add_strip()` calls.
+#' strip is defined by one line drawn across the bands, from the outer edge
+#' of the band in the first lane (on the left) to the outer edge of the band
+#' in the last lane (on the right). The line sets the strip's angle, its
+#' horizontal centre line and its width: the strip spans exactly the line.
+#' Use [draw_strips()] to draw the lines with the mouse; it prints the
+#' matching `add_strip()` calls.
+#'
+#' Lanes are rarely equally wide. Dividers between the lanes are placed
+#' along the line: by default, the first strip divides its line into equal
+#' lanes, and later strips take over the first strip's dividers. Give
+#' `borders` (or drag the dividers in [draw_strips()]) where they don't fit.
+#' The first strip's dividers place the lane labels. The strip itself is
+#' never stretched: other strips are scaled as a whole to the width of the
+#' figure, and a warning tells you if their lanes are off from the first
+#' strip's.
 #'
 #' The direction of the line sets the orientation of the strip. Drawn from
 #' left to right, the strip is shown as it is in the image; drawn from right
@@ -14,15 +23,15 @@
 #' upside down.
 #'
 #' Heights are given in lanes: `height = 2` makes the strip twice as tall as
-#' one lane is wide, whatever the resolution of the image. In the figure,
-#' one lane is as wide as the gel's lane width (see [adjust_size()]).
+#' an average lane is wide, whatever the resolution of the image.
 #'
 #' @param gel A [tidygel()].
 #' @param image Name of the image to cut the strip from (column `name` of the
 #'   images).
-#' @param from,to Centres of the first and the last lane, as `c(x, y)` in
-#'   relative coordinates of the image: `0` is the left or top edge, `1` the
-#'   right or bottom edge.
+#' @param from,to Outer edges of the first and the last lane, as `c(x, y)`
+#'   in relative coordinates of the image: `0` is the left or top edge, `1`
+#'   the right or bottom edge. Band edges are easy to see, so click the outer
+#'   edge of the first band and of the last band.
 #' @param height Height of the strip, in lanes, centred on the line.
 #' @param above,below Height above and below the line, in lanes, for bands
 #'   that are not centred in the region to show. Each defaults to half of
@@ -30,12 +39,16 @@
 #' @param label Label on the right of the strip, usually the protein or
 #'   antibody. Defaults to the image name; `NA` for none. Strips are referred
 #'   to by their label (or image name), so it must be unique in a gel.
-#' @param lanes Which lanes of the membrane to show, as positions along the
-#'   line (`1` = the lane at `from`), one per lane of the gel. Lanes that are
-#'   left out or reordered are separated by splice lines. By default, the
-#'   gel's lanes in order.
-#' @param n_lanes Number of lanes on the membrane between `from` and `to`
-#'   (both included). Defaults to the largest of `lanes`.
+#' @param borders Dividers between the lanes the line runs across, as
+#'   positions along the line: `0` is `from`, `1` is `to`. One less than the
+#'   number of lanes in `span`, increasing. By default the first strip's
+#'   dividers, or equal lanes for the first strip.
+#' @param span The lanes at the ends of the line, as `c(first, last)`. By
+#'   default the line spans all lanes. Use it when the outer lanes have no
+#'   band to click on, for example ladder lanes: with `span = c(2, 14)`, the
+#'   line runs from the outer edge of the band in lane 2 to the outer edge of
+#'   the band in lane 14, and lane 1 is added on the left, as wide as an
+#'   average lane of the line.
 #'
 #' @returns The gel with the strip added.
 #' @examples
@@ -44,17 +57,18 @@
 #'   add_strip("pStat1", from = c(0.12, 0.43), to = c(0.88, 0.45), height = 2) |>
 #'   add_strip("Vinculin", from = c(0.10, 0.62), to = c(0.86, 0.60), above = 1, below = 0.5)
 #'
-#' # a membrane with 14 lanes, of which lanes 6 to 8 are left out
+#' # a narrower lane in the middle of five
 #' gel |>
-#'   add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5), lanes = c(1:5, 9:14))
+#'   add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5),
+#'             borders = c(0.22, 0.44, 0.56, 0.78))
 #' }
 #' @export
 add_strip <- function(gel, image, from, to, height = 2, above = NULL, below = NULL,
-                      label = image, lanes = NULL, n_lanes = NULL) {
+                      label = image, borders = NULL, span = NULL) {
   check_tidygel(gel)
   mc <- match.call()
   args <- strip_args(mc, environment())
-  strip <- new_strip(gel, image, from, to, height, above, below, label, lanes, n_lanes)
+  strip <- new_strip(gel, image, from, to, height, above, below, label, borders, span)
   strip$args <- args
   id <- strip_id(strip)
   if (id %in% vapply(gel$strips, strip_id, character(1))) {
@@ -74,7 +88,7 @@ strip_args <- function(call, env) {
   stats::setNames(lapply(given, function(a) get(a, envir = env)), given)
 }
 
-new_strip <- function(gel, image, from, to, height, above, below, label, lanes, n_lanes,
+new_strip <- function(gel, image, from, to, height, above, below, label, borders, span,
                       call = rlang::caller_env()) {
   if (!rlang::is_string(image) || !image %in% gel$images$name) {
     cli::cli_abort(c(
@@ -100,30 +114,55 @@ new_strip <- function(gel, image, from, to, height, above, below, label, lanes, 
   if (!(length(label) == 1 && (is.na(label) || is.character(label)))) {
     cli::cli_abort("{.arg label} must be a single string or {.code NA}.", call = call)
   }
-  g <- n_lanes(gel)
-  lanes <- lanes %||% seq_len(g)
-  if (!is.numeric(lanes) || anyNA(lanes) || any(lanes < 1) || any(lanes != round(lanes))) {
-    cli::cli_abort("{.arg lanes} must be positive whole numbers.", call = call)
+  n <- n_lanes(gel)
+  if (!is.null(span)) {
+    if (!is.numeric(span) || length(span) != 2 || anyNA(span) || any(span < 1) || any(span > n) ||
+      any(span != round(span)) || span[1] > span[2]) {
+      cli::cli_abort(
+        "{.arg span} must be {.code c(first, last)}, two lane numbers from 1 to {n} with {.code first <= last}.",
+        call = call
+      )
+    }
   }
-  if (length(lanes) != g) {
-    cli::cli_abort(c(
-      "The strip must show as many lanes as the gel has.",
-      "x" = "{.arg lanes} has {length(lanes)} lane{?s}, the gel {g}."
-    ), call = call)
+  span <- as.integer(span %||% c(1, n))
+  if (!is.null(borders)) {
+    k <- span[2] - span[1]
+    if (!is.numeric(borders) || length(borders) != k || anyNA(borders) ||
+      any(diff(c(0, borders, 1)) <= 0)) {
+      cli::cli_abort(c(
+        "{.arg borders} must be {k} increasing number{?s} between 0 and 1.",
+        "i" = "One divider between each two neighbouring lanes of the line ({span[1]} to {span[2]})."
+      ), call = call)
+    }
   }
-  n_lanes <- n_lanes %||% max(lanes)
-  if (!is.numeric(n_lanes) || length(n_lanes) != 1 || n_lanes < 2 || n_lanes != round(n_lanes)) {
-    cli::cli_abort("{.arg n_lanes} must be a whole number of at least 2.", call = call)
-  }
-  if (max(lanes) > n_lanes) {
-    cli::cli_abort("{.arg lanes} refers to lane {max(lanes)}, but the line spans only {n_lanes} lanes.", call = call)
-  }
+  first <- if (length(gel$strips) > 0) gel$strips[[1]]$edges
   list(
     image = image, from = as.numeric(from), to = as.numeric(to),
-    above = above, below = below, label = label,
-    lanes = as.integer(lanes), n_lanes = as.integer(n_lanes),
+    above = above, below = below, label = label, span = span,
+    edges = strip_edges(n, span, borders, first),
     exposure = list(min = "p0.1", max = "p99.9", invert = NA)
   )
+}
+
+# Positions of all n + 1 lane borders along a strip's line, as fractions of
+# the line (0 at `from`, 1 at `to`). The line runs from the left border of
+# lane span[1] to the right border of lane span[2]; `borders` divide it.
+# Without them, the dividers of the first strip (`first`, all its edges) are
+# taken over, or the line is divided equally. Lanes outside the span are as
+# wide as an average lane of the span.
+strip_edges <- function(n, span, borders = NULL, first = NULL) {
+  a <- span[1]
+  b <- span[2]
+  inner <- if (!is.null(borders)) {
+    c(0, borders, 1)
+  } else if (!is.null(first)) {
+    e <- first[a:(b + 1)]
+    (e - e[1]) / (e[length(e)] - e[1])
+  } else {
+    seq(0, 1, length.out = b - a + 2)
+  }
+  w <- 1 / (b - a + 1)
+  c(-rev(seq_len(a - 1)) * w, inner, 1 + seq_len(n - b) * w)
 }
 
 check_point <- function(p, arg, call) {
@@ -166,7 +205,9 @@ find_strips <- function(gel, strip, call = rlang::caller_env()) {
 # Image coordinates are pixels counted from 0 at the top-left corner, as in
 # ImageJ / Fiji (pixel k spans [k, k + 1]). A strip has its own frame: u runs
 # along the line from `from`, v runs across it, positive below the line (for
-# a line drawn left to right).
+# a line drawn left to right). `edges` are the borders of all lanes along u,
+# in pixels; `spacing` is the width of an average lane of the line, the unit
+# of the strip's height.
 
 strip_frame <- function(strip, image) {
   p0 <- c(strip$from[1] * image$width, strip$from[2] * image$height)
@@ -174,14 +215,19 @@ strip_frame <- function(strip, image) {
   d <- p1 - p0
   len <- sqrt(sum(d^2))
   e <- d / len
-  spacing <- len / (strip$n_lanes - 1)
+  spacing <- len / (strip$span[2] - strip$span[1] + 1)
   list(
-    origin = p0, e = e, n = c(-e[2], e[1]), spacing = spacing,
+    origin = p0, e = e, n = c(-e[2], e[1]), spacing = spacing, len = len,
+    edges = strip$edges * len, n_lanes = length(strip$edges) - 1,
     above = strip$above * spacing, below = strip$below * spacing,
     # degrees, counterclockwise as in Fiji
     angle = atan2(-d[2], d[1]) * 180 / pi
   )
 }
+
+# Position of the left edge of lane k along the line (k may be n_lanes + 1
+# for the right edge of the last lane).
+lane_left <- function(fr, k) fr$edges[k]
 
 frame_to_image <- function(fr, u, v) {
   list(
@@ -200,29 +246,36 @@ image_to_frame <- function(fr, x, y) {
 # (top-left, top-right, bottom-right, bottom-left in the strip's frame).
 strip_corners <- function(strip, image) {
   fr <- strip_frame(strip, image)
-  u <- c(-0.5, strip$n_lanes - 0.5, strip$n_lanes - 0.5, -0.5) * fr$spacing
+  u <- lane_left(fr, c(1, fr$n_lanes + 1, fr$n_lanes + 1, 1))
   v <- c(-fr$above, -fr$above, fr$below, fr$below)
   frame_to_image(fr, u, v)
 }
 
-# The pixels of a strip: each shown lane sampled on the strip's grid with
-# bilinear interpolation, about one output pixel per image pixel. `nearest`
-# samples the nearest pixel instead, to count saturated pixels.
-strip_pixels <- function(strip, image, nearest = FALSE) {
+# The pixels of a strip, run by run (`runs`: lists of neighbouring lanes,
+# see lane_runs()), sampled on the strip's grid with bilinear interpolation,
+# about one output pixel per image pixel. Each run is sampled evenly from
+# its left to its right border: nothing inside it is stretched. `nearest`
+# samples the nearest pixel instead, to count saturated pixels. The columns
+# of all runs are joined; attributes say which run and which lane each
+# column belongs to.
+strip_pixels <- function(strip, image, runs = list(seq_len(length(strip$edges) - 1)), nearest = FALSE) {
   fr <- strip_frame(strip, image)
   m <- image_pixels(image)
-  cw <- max(1L, round(fr$spacing))
   h <- max(1L, round(fr$above + fr$below))
   v <- -fr$above + (seq_len(h) - 0.5) * (fr$above + fr$below) / h
-  lanes <- lapply(strip$lanes, function(k) {
-    u <- (k - 1) * fr$spacing - fr$spacing / 2 + (seq_len(cw) - 0.5) * fr$spacing / cw
-    uu <- rep(u, each = h)
-    vv <- rep(v, times = cw)
-    p <- frame_to_image(fr, uu, vv)
+  parts <- lapply(runs, function(r) {
+    u0 <- lane_left(fr, min(r))
+    u1 <- lane_left(fr, max(r) + 1)
+    cw <- max(1L, round(u1 - u0))
+    u <- u0 + (seq_len(cw) - 0.5) * (u1 - u0) / cw
+    p <- frame_to_image(fr, rep(u, each = h), rep(v, times = cw))
     vals <- if (nearest) nearest_px(m, p$x, p$y) else bilinear(m, p$x, p$y)
-    matrix(vals, h, cw)
+    list(m = matrix(vals, h, cw), lane = findInterval(u, fr$edges, all.inside = TRUE))
   })
-  do.call(cbind, lanes)
+  out <- do.call(cbind, lapply(parts, `[[`, "m"))
+  attr(out, "lane") <- unlist(lapply(parts, `[[`, "lane"))
+  attr(out, "run") <- rep(seq_along(parts), vapply(parts, function(p) ncol(p$m), integer(1)))
+  out
 }
 
 # Values of image m at image coordinates (pixel k spans [k, k + 1], its value
@@ -249,12 +302,10 @@ nearest_px <- function(m, x, y) {
   m[yi + 1 + xi * nrow(m)]
 }
 
-# Positions (in lanes of the gel) after which a splice line is drawn.
-splice_positions <- function(strip) {
-  which(diff(strip$lanes) != 1)
-}
-
-strip_outside <- function(strip, image) {
-  c <- strip_corners(strip, image)
+# Does the shown part of a strip reach beyond the image?
+strip_outside <- function(strip, image, lanes = seq_len(length(strip$edges) - 1)) {
+  fr <- strip_frame(strip, image)
+  u <- lane_left(fr, c(min(lanes), max(lanes) + 1, max(lanes) + 1, min(lanes)))
+  c <- frame_to_image(fr, u, c(-fr$above, -fr$above, fr$below, fr$below))
   any(c$x < 0 | c$x > image$width | c$y < 0 | c$y > image$height)
 }

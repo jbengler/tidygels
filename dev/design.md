@@ -78,10 +78,12 @@ the script, under git.
 
 ### Images
 
-A data frame with one row per image: a `name` the other verbs refer to, the
-path, and a lazy image column. One image can feed several strips (one
-membrane probed for two targets, white-light and signal images of the same
-strip).
+A data frame with one row per image: a `name` the other verbs refer to, a
+`membrane`, the path, and a lazy image column. One image can feed several
+strips (one membrane probed for two targets). Images with the same
+`membrane` show the same membrane in the same position (the channels of a
+fluorescent scan, white-light and signal images of a chemiluminescence
+blot) and pool their ladder marks.
 
 ### Gel
 
@@ -122,14 +124,13 @@ code.
   counts. In the figure, a strip is `height × lane_width` mm tall.
   `above` / `below` instead of `height` for bands that are not centred in
   the region to show.
-- **Explicit lane positions** (relative positions along the line) only if a
-  membrane has unevenly spaced lanes. They belong to the strip, not to the
-  gel.
+- **Lane dividers** (`borders`, positions along the line) belong to the
+  strip. Later strips take over the first strip's; see the decisions below.
 - **`label`**: the protein / antibody name, on the right, vertically centred
   by default, with an optional offset. Arrows for several bands can come
   later.
-- Lanes left out or reordered in a strip (relative to the gel's lanes) give
-  **splice lines automatically**.
+- Lanes left out with `remove_lanes()` give **splice lines
+  automatically**, the same in every strip.
 
 Relative coordinates make HighR and Standard exports of the same field of
 view interchangeable (WB4: RFP signal and white light).
@@ -140,11 +141,13 @@ view interchangeable (WB4: RFP signal and white light).
   ladder band, in relative image coordinates.
 - **Projected onto every strip cut from that image**: onto the strip's
   vertical axis. Marks outside the strip are dropped.
-- An image can **borrow another image's marks** when both show the same field
-  of view, for example the white-light image of a chemiluminescence blot
+- **Pooled per membrane**: images with the same `membrane` share their
+  marks, for example the white-light image of a chemiluminescence blot
   where the marker is invisible in the signal (WB4: works for pStat1 and RFP,
-  not for Vinculin, whose strip moved). This is explicit in code, never
-  guessed.
+  not for Vinculin, whose strip moved), or a prestained ladder with some
+  bands in the red and others in the green channel. This is explicit in the
+  images table, never guessed (only channels of one file are grouped by
+  default).
 - By default only a few marks are shown, as journals prefer; `show =
   c(70, 55, 35)` picks them.
 
@@ -271,9 +274,22 @@ and prints code. Working name to be decided (see open questions).
   `ladder`; skipped bands are simply missing from `sizes`, and the sizes are
   checked against the catalogue. `anchor` is the short form for hand-written
   calls.
-- **Leaving out lanes**: `add_strip(lanes = c(1:5, 9:14), n_lanes = 14)`;
-  positions along the line, one per gel lane. Gaps and reordering give
-  splice lines.
+- **Leaving out lanes** (changed on 2026-12-04): `remove_lanes(gel, 5:6)`
+  for the whole gel instead of per-strip `lanes` / `n_lanes`. Splicing is a
+  decision about the figure: every strip loses the same lanes, and a splice
+  line marks each gap between kept lanes (removing an outer lane just trims
+  it). Lanes keep their numbers and labels. Per-strip lane maps (another
+  loading order, an extra lane on one membrane) are not supported.
+- **Reordering lanes** (2026-12-04): `reorder_lanes(gel, lanes)` takes all
+  kept lanes once, by membrane number, in figure order; it replaces an
+  earlier order and does not remove lanes (that stays with
+  `remove_lanes()`), nor show a lane twice. Figure lanes are the order
+  minus the removed lanes; runs are stretches of membrane neighbours, so
+  splice lines follow as for removed lanes and can't be turned off. Labels
+  stay in membrane order, headers follow the figure (groups join in the new
+  order). The source data numbers each lane of a crop box by its figure
+  position. Sorting by label columns (`arrange_lanes()`) and a white gap
+  instead of splice lines are left for later.
 - **Own image layer**, not tidymontage's: its crop and pixel code is internal,
   and a gel needs only a reader, bilinear sampling along a rotated grid and a
   cache. The bilinear function and `s3_register()` are copied (same author,
@@ -284,6 +300,69 @@ and prints code. Working name to be decided (see open questions).
 - **Source data** are shown with the file's full range, unchanged values.
 - **High contrast** in the gadget: stretch from the background to the
   strongest bands with a square-root gamma.
+
+- **Line ends at the outer band edges** (changed on 2026-12-03 after the
+  first real figure): `from` is the outer edge of the first band, `to` of
+  the last; the strip spans exactly the line, and the lanes divide it
+  equally. Lane centres were harder to hit and shifted the lane labels.
+  When an outer lane has no band (a ladder lane), either leave it out of the
+  gel's lanes or keep it and give `span = c(first, last)`, the lanes the
+  line runs between.
+- **Lane dividers per strip** (changed on 2026-12-04, replacing the gel's
+  relative `widths`): `add_strip(borders = )` holds the dividers between
+  the lanes of the line, as fractions of it. Without them a strip takes over
+  the first strip's dividers (mapped onto its own span), and the first strip
+  divides its line equally. In the gadget the dividers are dragged across
+  the box; only the dragged strip gets `borders` in its code. The first
+  strip's dividers place the lane labels, group lines and splice gaps.
+  Strips are never stretched: each run of kept lanes is cut straight and
+  scaled as a whole to its slot; a strip whose lanes are off from the first
+  strip's by more than a quarter of a lane gets a warning. The dividers also
+  prepare quantification (one box per lane).
+- **`tidygel(images, n_lanes)`** (2026-12-04): the lane count is structure
+  and is required; labels come from `label_lanes()`, for all lanes, removed
+  ones included. Heights are in average lanes of the line.
+- **Drawing and dragging in the gadget**: R draws only the image. Boxes,
+  lines, lane borders, hidden lanes and ladder marks are drawn in the browser
+  on an SVG over the plot (as tidycyto's gating gadget does), so they are
+  crisp on high-resolution screens and editing never redraws the image. R
+  sends their geometry in image pixels; a box's lane borders and height are
+  given relative to its line, so the browser moves the whole box while a
+  line end is dragged. R only learns what was grabbed (Shiny's plot click
+  fires on mousedown) and the point where the button is released. The plot
+  has no margins and asp = 1, which gives the screen-to-image mapping in
+  JavaScript. A started line follows the mouse until its second click.
+- **Strip border**: a thin black line around each strip, on by default
+  (`tidygels_options(border = FALSE)` turns it off).
+- **Membranes** (2026-12-04, replacing several image names in
+  `add_ladder(image)`): a `membrane` column in the images table, set by
+  `read_blots()` to one membrane per file. `add_ladder()` takes one image;
+  the ladders of all images of a membrane are pooled for its strips (one
+  size marked twice: mean position). The gadget shows the membrane's marks
+  from other images lighter and editable, and its strips on other images
+  faintly; the source data shows the pooled marks on every image. Images of
+  a membrane may differ in resolution (positions are relative), but a
+  different aspect ratio gives a warning. Copying a strip to another image
+  of the membrane is left out: the same `from` and `to` already do it.
+- **Lean gadget sidebar** (2026-12-04): membrane list, image buttons, tool,
+  display range, and ladder and first size for the ladder tool; nothing
+  else. Keys act on the selection: arrows nudge by a pixel, Backspace or
+  Delete deletes, Esc deselects (caught before miniUI, which would take it
+  as Cancel), S and Shift+S skip a band and undo. A status line says what
+  can be done. `span` for new lines is left to the code; changing the
+  ladder or the first size applies at once to the shown image's marks; the
+  live code box is gone (the code is printed on Done).
+
+- **Display range in the gadget** (2026-12-04, replacing a "high contrast"
+  switch that stretched from the median to the extremes and failed on
+  white-light images, whose extremes are reflections and the dish rim): one
+  slider with two handles in the image's own values (as in
+  `adjust_exposure()`), per image, starting at the full range; "Auto" sets
+  the 0.5 % and 99.5 % percentiles. The orientation comes from the full
+  range (inverted if the median is in the lower half), so the image doesn't
+  flip while dragging. Display only for now; printing an
+  `adjust_exposure()` call from it is possible later. Gamma and local
+  contrast are left out.
 
 ## Open questions
 

@@ -11,9 +11,9 @@ read_blots(paths)
 and PNG files in them are read.}
 }
 \value{
-A tibble with columns \code{name}, \code{file}, \code{channel}, \code{width},
-\code{height} (in pixels) and \code{max_value} (the highest value the file can
-hold, see Details).
+A tibble with columns \code{name}, \code{membrane} (see the section
+below), \code{file}, \code{channel}, \code{width}, \code{height} (in pixels) and
+\code{max_value} (the highest value the file can hold, see Details).
 }
 \description{
 Reads the header of each image and returns a tibble with one row per
@@ -39,9 +39,23 @@ File names of blot images are rarely meaningful, so every image gets a
 extension (plus the channel for multi-channel images); change it with
 \code{dplyr::mutate()} or \verb{$<-} before calling \code{\link[=tidygel]{tidygel()}}.
 }
+\section{Membranes}{
+ Images of the same membrane in the same position, for
+example the channels of a two-colour fluorescent scan or the signal and
+the white-light image of a chemiluminescence imager, share the column
+\code{membrane}. Ladder marks are pooled across the images of a membrane:
+bands marked on one of them (see \code{\link[=add_ladder]{add_ladder()}}) are shown on strips
+from all of them. The channels of one file are one membrane; images
+from different files get different membranes. Give images the same
+\code{membrane} when the membrane has not moved between them. Their
+resolution may differ, since all positions are relative to the image.
+}
+
 \examples{
 \dontrun{
 images <- read_blots("blots")
-images$name <- c("pStat1", "Stat1", "Vinculin")
+images$name <- c("pStat1", "Stat1", "Vinculin", "Vinculin_white")
+# the white-light image shows the same membrane as Vinculin
+images$membrane[images$name == "Vinculin_white"] <- "Vinculin"
 }
 }

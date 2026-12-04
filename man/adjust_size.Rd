@@ -17,8 +17,8 @@ adjust_size(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{width}{Width of the strips (all lanes together). Sets the lane width
-to \code{width} divided by the number of lanes.}
+\item{width}{Width of the strips (all lanes shown, together). Sets the
+lane width to fit.}
 
 \item{height}{Not supported for gels: their height follows from the
 strips. Must be \code{NULL}.}
@@ -26,7 +26,7 @@ strips. Must be \code{NULL}.}
 \item{units}{Units of \code{width}, \code{lane_width} and \code{gap}: \code{"mm"}, \code{"cm"} or
 \code{"in"}.}
 
-\item{lane_width}{Width of one lane. Default: 4 mm (see
+\item{lane_width}{Width of an average lane. Default: 4 mm (see
 \code{\link[=tidygels_options]{tidygels_options()}}).}
 
 \item{gap}{Vertical gap between strips. Default: 1 mm.}
@@ -38,9 +38,9 @@ The gel with the new size.
 }
 \description{
 The size of a gel follows from the width of its lanes: all strips are as
-wide as the number of lanes times the lane width, and their heights are
-given in lanes (see \code{\link[=add_strip]{add_strip()}}). Labels and markers are added around
-the strips.
+wide as the lanes shown times the lane width, and their heights are given
+in lanes (see \code{\link[=add_strip]{add_strip()}}). Labels and markers are added around the
+strips.
 }
 \examples{
 \dontrun{

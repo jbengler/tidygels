@@ -21,16 +21,28 @@
 #' extension (plus the channel for multi-channel images); change it with
 #' `dplyr::mutate()` or `$<-` before calling [tidygel()].
 #'
+#' @section Membranes: Images of the same membrane in the same position, for
+#'   example the channels of a two-colour fluorescent scan or the signal and
+#'   the white-light image of a chemiluminescence imager, share the column
+#'   `membrane`. Ladder marks are pooled across the images of a membrane:
+#'   bands marked on one of them (see [add_ladder()]) are shown on strips
+#'   from all of them. The channels of one file are one membrane; images
+#'   from different files get different membranes. Give images the same
+#'   `membrane` when the membrane has not moved between them. Their
+#'   resolution may differ, since all positions are relative to the image.
+#'
 #' @param paths Paths to image files, or to folders, in which case all TIFF
 #'   and PNG files in them are read.
 #'
-#' @returns A tibble with columns `name`, `file`, `channel`, `width`,
-#'   `height` (in pixels) and `max_value` (the highest value the file can
-#'   hold, see Details).
+#' @returns A tibble with columns `name`, `membrane` (see the section
+#'   below), `file`, `channel`, `width`, `height` (in pixels) and
+#'   `max_value` (the highest value the file can hold, see Details).
 #' @examples
 #' \dontrun{
 #' images <- read_blots("blots")
-#' images$name <- c("pStat1", "Stat1", "Vinculin")
+#' images$name <- c("pStat1", "Stat1", "Vinculin", "Vinculin_white")
+#' # the white-light image shows the same membrane as Vinculin
+#' images$membrane[images$name == "Vinculin_white"] <- "Vinculin"
 #' }
 #' @export
 read_blots <- function(paths) {
@@ -53,7 +65,11 @@ read_blots <- function(paths) {
   }
   files <- normalizePath(files)
   rows <- lapply(files, blot_rows)
+  # one membrane per file, named after the file
+  membranes <- make.unique(tools::file_path_sans_ext(basename(files)), sep = "_")
+  for (i in seq_along(rows)) rows[[i]]$membrane <- membranes[i]
   out <- do.call(rbind, rows)
+  out <- out[c("name", "membrane", setdiff(names(out), c("name", "membrane")))]
   dup <- unique(out$name[duplicated(out$name)])
   if (length(dup) > 0) {
     cli::cli_warn(c(

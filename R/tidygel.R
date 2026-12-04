@@ -1,48 +1,187 @@
 #' Start a gel figure
 #'
 #' A gel is one column of strips that share one set of lanes. Strips are cut
-#' out of the images with [add_strip()], size markers come from
-#' [add_ladder()], and the gel is drawn when it is printed, saved with
-#' [save_gel()] or placed in a 'tidylayouts' layout.
+#' out of the images with [add_strip()], lanes are labelled with
+#' [label_lanes()], size markers come from [add_ladder()], and the gel is
+#' drawn when it is printed, saved with [save_gel()] or placed in a
+#' 'tidylayouts' layout.
+#'
+#' Where the lanes are comes from the strips: the first strip's lane
+#' dividers place the lane labels (see [add_strip()]).
 #'
 #' @param images A data frame of images from [read_blots()], with unique
-#'   names.
-#' @param lanes The lanes of the gel, from left to right:
-#'   * a character vector of lane labels. Its length is the number of lanes.
-#'   * a data frame with one column per header level, from top to bottom, and
-#'     one row per lane. In all levels but the last, neighbouring lanes with
-#'     the same label are joined to one group label with a line underneath,
-#'     for example the treatment above the individual samples.
-#'
-#'   A lane whose labels are all `NA` is a ladder lane: it is kept in the
-#'   strips but gets no header. Use `""` for a lane without a label.
+#'   names. Images with the same `membrane` share their ladder marks (see
+#'   [read_blots()]); without this column, every image is its own membrane.
+#' @param n_lanes Number of lanes on the membranes, counting all lanes the
+#'   strips run across, including ladder lanes and lanes to be left out of
+#'   the figure with [remove_lanes()].
 #'
 #' @returns A `tidygel` object.
 #' @examples
 #' \dontrun{
 #' images <- read_blots("blots")
 #'
-#' tidygel(images, lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN"))
-#'
-#' tidygel(images, lanes = data.frame(
-#'   siRNA = c(NA, "siCtrl", "siCtrl", "siMAVS", "siMAVS"),
-#'   time = c(NA, "0 h", "6 h", "0 h", "6 h")
-#' ))
+#' tidygel(images, n_lanes = 5) |>
+#'   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
 #' }
 #' @export
-tidygel <- function(images, lanes) {
+tidygel <- function(images, n_lanes) {
   images <- check_images(images)
-  lanes <- check_lanes(lanes)
+  if (missing(n_lanes)) {
+    cli::cli_abort("{.arg n_lanes} is missing: how many lanes do the membranes have?")
+  }
+  if (!is.numeric(n_lanes) || length(n_lanes) != 1 || !is.finite(n_lanes) || n_lanes < 1 ||
+    n_lanes != round(n_lanes)) {
+    cli::cli_abort("{.arg n_lanes} must be a single positive whole number.")
+  }
+  n_lanes <- as.integer(n_lanes)
   structure(
     list(
       images = images,
-      lanes = lanes,
+      lanes = tibble::tibble(lane = rep("", n_lanes)),
+      removed = integer(),
+      order = NULL,
       strips = list(),
       ladders = list(),
       style = list(lane_width = NULL, gap = NULL, fontsize = NULL, lane_angle = NULL)
     ),
     class = "tidygel"
   )
+}
+
+#' Label the lanes
+#'
+#' @param gel A [tidygel()].
+#' @param labels Labels of all lanes of the membrane, from left to right,
+#'   including lanes that are removed with [remove_lanes()]:
+#'   * a character vector, one label per lane.
+#'   * a data frame with one column per header level, from top to bottom, and
+#'     one row per lane. In all levels but the last, neighbouring lanes with
+#'     the same label are joined to one group label with a line underneath,
+#'     for example the treatment above the individual samples.
+#'
+#'   A lane whose labels are all `NA` is a ladder lane: it gets no header,
+#'   and saturated pixels in it are not counted. Use `""` for a lane without
+#'   a label.
+#'
+#' @returns The gel with the labels.
+#' @examples
+#' \dontrun{
+#' gel |> label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
+#'
+#' gel |> label_lanes(data.frame(
+#'   siRNA = c(NA, "siCtrl", "siCtrl", "siMAVS", "siMAVS"),
+#'   time = c(NA, "0 h", "6 h", "0 h", "6 h")
+#' ))
+#' }
+#' @export
+label_lanes <- function(gel, labels) {
+  check_tidygel(gel)
+  labels <- check_lanes(labels)
+  if (nrow(labels) != n_lanes(gel)) {
+    cli::cli_abort(c(
+      "{.arg labels} must label all {n_lanes(gel)} lanes of the gel.",
+      "x" = "It has {nrow(labels)} lane{?s}.",
+      "i" = "Label removed lanes too; {.fn remove_lanes} leaves them out of the figure."
+    ))
+  }
+  gel$lanes <- labels
+  gel
+}
+
+#' Remove lanes from the figure
+#'
+#' Leaves lanes out of all strips (to show them in another order, see
+#' [reorder_lanes()]). Where lanes are left out between other
+#' lanes, the strips are spliced: a black line marks the place, as journals
+#' ask for. Lanes at the left or right end are just cut off. The lanes keep
+#' their numbers: label all lanes with [label_lanes()] and use the lane
+#' numbers of the membrane here. The source data figure
+#' ([save_source_data()]) marks removed lanes with a cross.
+#'
+#' @param gel A [tidygel()].
+#' @param lanes Numbers of the lanes to remove, counted from the left of the
+#'   membrane. Removing lanes again adds to the lanes removed before.
+#'
+#' @returns The gel without these lanes.
+#' @examples
+#' \dontrun{
+#' gel |> remove_lanes(6:8)
+#' }
+#' @export
+remove_lanes <- function(gel, lanes) {
+  check_tidygel(gel)
+  n <- n_lanes(gel)
+  if (!is.numeric(lanes) || length(lanes) == 0 || anyNA(lanes) || any(lanes != round(lanes)) ||
+    any(lanes < 1) || any(lanes > n)) {
+    cli::cli_abort("{.arg lanes} must be lane numbers between 1 and {n}.")
+  }
+  removed <- sort(unique(c(gel$removed, as.integer(lanes))))
+  if (length(removed) == n) {
+    cli::cli_abort("Can't remove all lanes of the gel.")
+  }
+  gel$removed <- removed
+  gel
+}
+
+#' Reorder lanes
+#'
+#' Shows the lanes in another order than on the membrane, the same in all
+#' strips: for example samples loaded alternately, shown grouped. Lanes keep
+#' their labels, their width and whether they are ladder lanes; neighbouring
+#' lanes with the same group label are joined in the new order.
+#'
+#' Wherever lanes that are not neighbours on the membrane come next to each
+#' other, the strips are spliced: a black line marks the place, as journals
+#' ask for, and it can't be turned off. State the rearrangement in the figure
+#' legend. The source data figure ([save_source_data()]) numbers the lanes
+#' of every crop box by their position in the figure, so each lane can be
+#' traced back to the original image.
+#'
+#' @param gel A [tidygel()].
+#' @param lanes All lanes shown in the figure, by their number on the
+#'   membrane (counted from the left), in the order they should appear.
+#'   Lanes removed with [remove_lanes()] are left out; every other lane is
+#'   given exactly once. Reordering again replaces the earlier order.
+#'
+#' @returns The gel with the lanes reordered.
+#' @examples
+#' \dontrun{
+#' # samples loaded ctrl, IFN, ctrl, IFN after a ladder
+#' gel |> reorder_lanes(c(1, 2, 4, 3, 5))
+#' }
+#' @export
+reorder_lanes <- function(gel, lanes) {
+  check_tidygel(gel)
+  n <- n_lanes(gel)
+  if (!is.numeric(lanes) || length(lanes) == 0 || anyNA(lanes) || any(lanes != round(lanes)) ||
+    any(lanes < 1) || any(lanes > n)) {
+    cli::cli_abort("{.arg lanes} must be lane numbers between 1 and {n}.")
+  }
+  lanes <- as.integer(lanes)
+  dup <- unique(lanes[duplicated(lanes)])
+  if (length(dup) > 0) {
+    cli::cli_abort(c(
+      "{.arg lanes} must give each lane once.",
+      "x" = "Given more than once: {dup}.",
+      "i" = "A lane can't be shown twice, for example as the control of two groups."
+    ))
+  }
+  removed <- intersect(lanes, gel$removed)
+  if (length(removed) > 0) {
+    removed <- as.character(removed)
+    cli::cli_abort("Lane{?s} {removed} {?was/were} removed with {.fn remove_lanes}; leave {?it/them} out of {.arg lanes}.")
+  }
+  missing <- setdiff(seq_len(n), c(lanes, gel$removed))
+  if (length(missing) > 0) {
+    cli::cli_abort(c(
+      "{.arg lanes} must give all lanes shown in the figure.",
+      "x" = "Missing: lane{?s} {as.character(missing)}.",
+      "i" = "To leave lanes out, use {.fn remove_lanes}."
+    ))
+  }
+  gel$order <- lanes
+  gel
 }
 
 #' Test if an object is a gel
@@ -66,6 +205,8 @@ check_images <- function(images, call = rlang::caller_env()) {
     cli::cli_abort("{.arg images} must be a data frame from {.fn read_blots}.", call = call)
   }
   needed <- c("name", "file", "channel", "width", "height", "max_value")
+  images <- tibble::as_tibble(images)
+  if (!"membrane" %in% names(images)) images$membrane <- images$name
   missing <- setdiff(needed, names(images))
   if (length(missing) > 0) {
     cli::cli_abort(c(
@@ -80,25 +221,69 @@ check_images <- function(images, call = rlang::caller_env()) {
       if (length(dup) > 0) c("x" = "Duplicated: {.val {dup}}.")
     ), call = call)
   }
-  tibble::as_tibble(images)
+  if (anyNA(images$membrane)) {
+    cli::cli_abort("{.field membrane} must not have missing values.", call = call)
+  }
+  images$membrane <- as.character(images$membrane)
+  # images of one membrane must show the same field of view
+  ratio <- images$width / images$height
+  for (m in unique(images$membrane)) {
+    r <- ratio[images$membrane == m]
+    if (max(r) / min(r) > 1.02) {
+      cli::cli_warn(c(
+        "Images of membrane {.val {m}} have different aspect ratios.",
+        "i" = "Ladder marks are shared by position relative to the image; check that they show the same field of view."
+      ), call = call)
+    }
+  }
+  images
 }
 
 check_lanes <- function(lanes, call = rlang::caller_env()) {
-  if (is.factor(lanes)) lanes <- as.character(lanes)
+  if (is.factor(lanes) || is.numeric(lanes)) lanes <- as.character(lanes)
   if (is.character(lanes) || (is.logical(lanes) && all(is.na(lanes)))) {
     lanes <- data.frame(lane = as.character(lanes), stringsAsFactors = FALSE)
   }
   if (!is.data.frame(lanes)) {
-    cli::cli_abort("{.arg lanes} must be a character vector or a data frame.", call = call)
+    cli::cli_abort("{.arg labels} must be a character vector or a data frame.", call = call)
   }
   if (nrow(lanes) < 1 || ncol(lanes) < 1) {
-    cli::cli_abort("{.arg lanes} must describe at least one lane.", call = call)
+    cli::cli_abort("{.arg labels} must describe at least one lane.", call = call)
   }
   lanes[] <- lapply(lanes, function(v) as.character(v))
   tibble::as_tibble(lanes)
 }
 
 n_lanes <- function(gel) nrow(gel$lanes)
+
+# Lanes shown in the figure, in the figure's order.
+kept_lanes <- function(gel) setdiff(gel$order %||% seq_len(n_lanes(gel)), gel$removed)
+
+# Are the lanes shown in another order than on the membrane?
+is_reordered <- function(gel) is.unsorted(kept_lanes(gel))
+
+# Runs of lanes that are neighbours on the membrane, in the figure's order,
+# as a list of lane numbers; splices go between them.
+lane_runs <- function(gel) {
+  k <- kept_lanes(gel)
+  unname(split(k, cumsum(c(1, diff(k) != 1))))
+}
+
+# Relative widths of all lanes in the figure, with a mean of 1: from the
+# first strip's lane dividers, equal without strips.
+figure_widths <- function(gel) {
+  if (length(gel$strips) == 0) {
+    return(rep(1, n_lanes(gel)))
+  }
+  w <- diff(gel$strips[[1]]$edges)
+  w / mean(w)
+}
+
+# Names of the images of the same membrane as `image` (including itself).
+membrane_images <- function(gel, image) {
+  im <- gel$images
+  im$name[im$membrane == im$membrane[im$name == image]]
+}
 
 ladder_lanes <- function(gel) {
   apply(is.na(as.matrix(gel$lanes)), 1, all)

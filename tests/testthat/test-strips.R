@@ -5,12 +5,47 @@ test_that("read_blots reads a greyscale TIFF", {
   expect_equal(images$channel, "grey")
   expect_equal(c(images$width, images$height), c(120, 80))
   expect_equal(images$max_value, 255)
+  expect_equal(images$membrane, "blot")
+})
+
+test_that("images of a membrane pool their ladder marks", {
+  dir <- withr::local_tempdir()
+  images <- read_blots(c(make_blot(dir), make_white(dir)))
+  # one membrane per file by default
+  expect_equal(images$membrane, c("blot", "white"))
+  strip_gel <- function(images) {
+    tidygel(images, 5) |>
+      add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), above = 1, below = 1) |>
+      add_ladder("white", x = c(0.1, 0.1), y = c(30, 45) / 80, sizes = c(100, 70)) |>
+      add_ladder("blot", x = 20 / 120, y = 45.5 / 80, sizes = 70)
+  }
+  # different membranes: the white-light marks stay on their image
+  gel <- strip_gel(images)
+  expect_equal(tidygels:::strip_marks(gel, gel$strips[[1]])$pos, 25.5 / 40)
+  images$membrane <- "m1"
+  gel <- strip_gel(images)
+  marks <- tidygels:::strip_marks(gel, gel$strips[[1]])
+  expect_equal(marks$size, c(100, 70))
+  # 70 is marked on both images: mean position (20 px box above the line)
+  expect_equal(marks$pos, c(10, 25.25) / 40)
+  # a new ladder replaces only the one of its own image
+  gel2 <- add_ladder(gel, "blot", x = 0.1, y = 0.3, sizes = 130)
+  expect_length(gel2$ladders, 2)
+  expect_error(add_ladder(gel, c("blot", "white"), x = 0.1, y = 0.3, sizes = 70), "membrane")
+  # the overview of the signal image shows the white-light marks too
+  m <- tidygels:::membrane_marks(gel, "blot", all = TRUE)
+  expect_equal(nrow(m), 3)
+  # different fields of view are suspicious
+  images$width[2] <- 200
+  expect_warning(tidygel(images, 5), "aspect ratios")
+  # without the column, every image is its own membrane
+  expect_equal(tidygel(images[setdiff(names(images), "membrane")][1, ], 5)$images$membrane, "blot")
 })
 
 test_that("a strip spans its lanes and follows the line's direction", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = c("a", "b", "c", "d", "e")) |>
-    add_strip("blot", from = c(20 / 120, 0.5), to = c(100 / 120, 0.5), height = 1)
+  gel <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1)
   s <- gel$strips[[1]]
   img <- images[1, ]
   fr <- tidygels:::strip_frame(s, img)
@@ -22,35 +57,92 @@ test_that("a strip spans its lanes and follows the line's direction", {
   expect_gt(max(px[, 1:20]), 100)
   expect_equal(max(px[, 41:60]), 255)
 
-  rev <- tidygel(images, lanes = letters[1:5]) |>
-    add_strip("blot", from = c(100 / 120, 0.5), to = c(20 / 120, 0.5), height = 1)
+  rev <- tidygel(images, 5) |>
+    add_strip("blot", from = c(110 / 120, 0.5), to = c(10 / 120, 0.5), height = 1)
   px_rev <- tidygels:::strip_pixels(rev$strips[[1]], img)
-  expect_equal(px_rev, px[nrow(px):1, ncol(px):1], tolerance = 1e-6)
+  expect_equal(as.vector(px_rev), as.vector(px[nrow(px):1, ncol(px):1]), tolerance = 1e-6)
 })
 
 test_that("add_strip checks its arguments", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = letters[1:5])
+  gel <- tidygel(images, 5)
   expect_error(add_strip(gel, "nope", c(0.1, 0.5), c(0.9, 0.5)), "image")
   expect_error(add_strip(gel, "blot", c(0.1, 0.5), c(0.1, 0.5)), "different")
-  expect_error(add_strip(gel, "blot", c(0.1, 0.5), c(0.9, 0.5), lanes = 1:3), "as many lanes")
+  expect_error(add_strip(gel, "blot", c(0.1, 0.5), c(0.9, 0.5), borders = c(0.5, 0.2, 0.7, 0.9)), "increasing")
+  expect_error(add_strip(gel, "blot", c(0.1, 0.5), c(0.9, 0.5), borders = 0.5), "4 increasing")
+  expect_error(tidygel(images), "n_lanes")
+  expect_error(tidygel(images, 2.5), "whole number")
   g2 <- add_strip(gel, "blot", c(0.1, 0.5), c(0.9, 0.5))
   expect_error(add_strip(g2, "blot", c(0.1, 0.5), c(0.9, 0.5)), "already has a strip")
   expect_length(add_strip(g2, "blot", c(0.1, 0.5), c(0.9, 0.5), label = "other")$strips, 2)
 })
 
-test_that("splice lines follow left-out lanes", {
+test_that("labels and removed lanes are checked", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = letters[1:4]) |>
-    add_strip("blot", from = c(20 / 120, 0.5), to = c(100 / 120, 0.5), lanes = c(1, 2, 4, 5))
-  expect_equal(tidygels:::splice_positions(gel$strips[[1]]), 2)
-  expect_equal(gel$strips[[1]]$n_lanes, 5L)
+  gel <- tidygel(images, 5)
+  expect_error(label_lanes(gel, letters[1:4]), "all 5 lanes")
+  expect_equal(label_lanes(gel, c(NA, letters[2:5]))$lanes$lane[2], "b")
+  expect_equal(remove_lanes(remove_lanes(gel, 4), 2)$removed, c(2L, 4L))
+  expect_error(remove_lanes(gel, 6), "between 1 and 5")
+  expect_error(remove_lanes(gel, 1:5), "all lanes")
+})
+
+test_that("removed lanes splice the strips", {
+  images <- read_blots(make_blot())
+  img <- images[1, ]
+  gel <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1) |>
+    remove_lanes(c(1, 3))
+  # lane 1 is cut off, lane 3 leaves a splice between lanes 2 and 4
+  expect_equal(tidygels:::lane_runs(gel), list(2L, 4:5))
+  px <- tidygels:::strip_pixels(gel$strips[[1]], img, tidygels:::lane_runs(gel))
+  expect_equal(as.vector(table(attr(px, "run"))), c(20, 40))
+  expect_equal(unique(attr(px, "lane")), c(2, 4, 5))
+  gt <- suppressWarnings(tidygels:::gel_gtable(gel))
+  expect_equal(as.numeric(gt$widths)[2], 3 * 4)
+  panel <- gt$grobs[[which(gt$layout$name == "panel-1")]]
+  expect_length(Filter(function(g) inherits(g, "segments"), panel$children), 1)
+})
+
+test_that("reordered lanes are spliced and keep their labels", {
+  images <- read_blots(make_blot())
+  img <- images[1, ]
+  gel <- tidygel(images, 5) |>
+    label_lanes(data.frame(g = c(NA, "ctrl", "IFN", "ctrl", "IFN"), l = c(NA, "a", "b", "c", "d"))) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1) |>
+    reorder_lanes(c(1, 2, 4, 3, 5))
+  expect_equal(tidygels:::kept_lanes(gel), c(1L, 2L, 4L, 3L, 5L))
+  expect_equal(tidygels:::lane_runs(gel), list(1:2, 4L, 3L, 5L))
+  # the pixels of each lane come from its place on the membrane
+  px <- tidygels:::strip_pixels(gel$strips[[1]], img, tidygels:::lane_runs(gel))
+  expect_equal(unique(attr(px, "lane")), c(1, 2, 4, 3, 5))
+  expect_equal(px[, attr(px, "lane") == 4], tidygels:::strip_pixels(gel$strips[[1]], img, list(4L)), ignore_attr = TRUE)
+  gt <- suppressWarnings(tidygels:::gel_gtable(gel))
+  panel <- gt$grobs[[which(gt$layout$name == "panel-1")]]
+  splices <- Filter(function(g) inherits(g, "segments"), panel$children)[[1]]
+  expect_equal(as.numeric(splices$x0), c(2, 3, 4) / 5)
+  # the groups are joined in the new order: one label each
+  header <- gt$grobs[[which(gt$layout$name == "header-1")]]
+  texts <- Filter(function(g) inherits(g, "text"), header$children)
+  expect_equal(unname(vapply(texts, function(g) g$label, "")), c("ctrl", "IFN"))
+  # with removed lanes
+  gel2 <- remove_lanes(gel, 3)
+  expect_equal(tidygels:::kept_lanes(gel2), c(1L, 2L, 4L, 5L))
+  expect_equal(tidygels:::kept_lanes(reorder_lanes(gel2, c(4, 1, 2, 5))), c(4L, 1L, 2L, 5L))
+  expect_error(reorder_lanes(gel2, c(1, 2, 3, 4, 5)), "removed")
+  expect_error(reorder_lanes(gel, c(1, 2, 4, 3)), "Missing: lane 5")
+  expect_error(reorder_lanes(gel, c(1, 2, 2, 3, 4, 5)), "once")
+  expect_error(reorder_lanes(gel, c(1, 2, 4, 3, 6)), "between 1 and 5")
+  expect_false(tidygels:::is_reordered(reorder_lanes(gel, 1:5)))
+  # the source data numbers the lanes by their place in the figure
+  f <- withr::local_tempfile(fileext = ".pdf")
+  expect_message(save_source_data(gel, f), "Saved")
 })
 
 test_that("exposure inverts dark backgrounds and reports saturation", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = letters[1:5]) |>
-    add_strip("blot", from = c(20 / 120, 0.5), to = c(100 / 120, 0.5), height = 1) |>
+  gel <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1) |>
     adjust_exposure(min = 0, max = 255)
   d <- tidygels:::strip_display(gel$strips[[1]], images[1, ])
   expect_true(d$invert)
@@ -63,8 +155,8 @@ test_that("exposure inverts dark backgrounds and reports saturation", {
 
 test_that("ladder marks are projected onto strips", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = letters[1:5]) |>
-    add_strip("blot", from = c(20 / 120, 0.5), to = c(100 / 120, 0.5), above = 0.5, below = 1.5) |>
+  gel <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), above = 0.5, below = 1.5) |>
     add_ladder("blot", x = 20 / 120, y = 60 / 80, ladder = "PageRuler Plus Prestained", anchor = 70)
   marks <- tidygels:::strip_marks(gel, gel$strips[[1]])
   expect_equal(marks$size, 70)
@@ -80,8 +172,9 @@ test_that("ladder marks are projected onto strips", {
 
 test_that("a gel renders to a gtable with panels and saves", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = data.frame(g = c(NA, "x", "x", "y", "y"), l = c(NA, "1", "2", "1", "2"))) |>
-    add_strip("blot", from = c(20 / 120, 0.5), to = c(100 / 120, 0.5), height = 1.5) |>
+  gel <- tidygel(images, 5) |>
+    label_lanes(data.frame(g = c(NA, "x", "x", "y", "y"), l = c(NA, "1", "2", "1", "2"))) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1.5) |>
     add_ladder("blot", x = 20 / 120, y = 0.55, sizes = 70)
   gt <- suppressWarnings(tidygels:::gel_gtable(gel))
   expect_true(any(grepl("^panel", gt$layout$name)))
@@ -96,9 +189,59 @@ test_that("a gel renders to a gtable with panels and saves", {
 
 test_that("adjust_size sets the lane width", {
   images <- read_blots(make_blot())
-  gel <- tidygel(images, lanes = letters[1:5])
-  expect_equal(adjust_size(gel, width = 30)$style$lane_width, 6)
+  gel <- tidygel(images, 5)
+  expect_equal(tidygels:::gel_style(adjust_size(gel, width = 30))$lane_width, 6)
   expect_equal(adjust_size(gel, lane_width = 1, units = "cm")$style$lane_width, 10)
   expect_error(adjust_size(gel, height = 10), "height")
   expect_error(adjust_size(list()), "needs a gel")
+})
+
+test_that("span lets the line skip outer lanes", {
+  images <- read_blots(make_blot())
+  img <- images[1, ]
+  full <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1)
+  # the line runs from the left edge of lane 2 to the right edge of lane 5
+  part <- tidygel(images, 5) |>
+    add_strip("blot", from = c(30 / 120, 0.5), to = c(110 / 120, 0.5), height = 1, span = c(2, 5))
+  expect_equal(tidygels:::strip_frame(part$strips[[1]], img)$spacing, 20)
+  expect_equal(tidygels:::strip_corners(part$strips[[1]], img)$x, c(10, 110, 110, 10))
+  expect_equal(
+    tidygels:::strip_pixels(part$strips[[1]], img),
+    tidygels:::strip_pixels(full$strips[[1]], img)
+  )
+  expect_error(
+    add_strip(tidygel(images, 5), "blot", c(0.1, 0.5), c(0.9, 0.5), span = c(3, 2)),
+    "first <= last"
+  )
+})
+
+test_that("lane dividers divide the line, the first strip's place the labels", {
+  images <- read_blots(make_blot())
+  img <- images[1, ]
+  # lanes 10-30, 30-50, 50-60 (half width), 60-80, 80-100
+  gel <- tidygel(images, 5) |>
+    add_strip("blot", from = c(10 / 120, 0.5), to = c(100 / 120, 0.5), height = 1,
+              borders = c(20, 40, 50, 70) / 90)
+  fr <- tidygels:::strip_frame(gel$strips[[1]], img)
+  expect_equal(fr$edges, c(0, 20, 40, 50, 70, 90))
+  # height in average lanes of the line
+  expect_equal(fr$spacing, 18)
+  px <- tidygels:::strip_pixels(gel$strips[[1]], img)
+  expect_equal(as.vector(table(attr(px, "lane"))), c(20, 20, 10, 20, 20))
+  expect_equal(tidygels:::figure_widths(gel), c(20, 20, 10, 20, 20) / 18)
+  gt <- suppressWarnings(tidygels:::gel_gtable(gel))
+  expect_equal(as.numeric(gt$widths)[2], 5 * 4)
+  expect_equal(tidygels:::gel_style(adjust_size(gel, width = 45))$lane_width, 9)
+
+  # a later strip takes over the dividers, also with another span
+  gel2 <- gel |>
+    add_strip("blot", from = c(30 / 120, 0.6), to = c(100 / 120, 0.6), span = c(2, 5), label = "b")
+  expect_equal(gel2$strips[[2]]$edges * 70, c(-17.5, 0, 20, 30, 50, 70))
+  expect_silent(tidygels:::warn_lanes(gel2))
+  # one that is off by more than a quarter lane warns
+  gel3 <- gel |>
+    add_strip("blot", from = c(10 / 120, 0.6), to = c(100 / 120, 0.6), label = "c",
+              borders = c(0.2, 0.4, 0.7, 0.8))
+  expect_warning(tidygels:::warn_lanes(gel3), "off from the first strip")
 })
