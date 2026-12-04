@@ -1,19 +1,15 @@
-test_that("gadget code keeps the user's arguments", {
+test_that("the gadget state keeps the script's arguments and the ladder's skips", {
   images <- read_blots(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(0.1, 0.5), to = c(0.9, 0.5), above = 0.3, label = "Actin") |>
-    add_ladder("blot", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained",
-               sizes = c(100, 55))
+    place_ladder("blot", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained",
+                 sizes = c(100, 55))
   st <- tidygels:::gadget_state(gel)
-  st$strips[[1]]$to <- c(0.85, 0.52)
-  code <- tidygels:::gadget_code(st$strips, st$ladders)
-  expect_equal(code[1], '  add_strip("blot", from = c(0.1, 0.5), to = c(0.85, 0.52), above = 0.3, label = "Actin") |>')
-  expect_match(code[2], 'sizes = c(100, 55))', fixed = TRUE)
+  expect_equal(st$strips[[1]]$args$above, 0.3)
+  expect_equal(st$strips[[1]]$fixed, c("from", "to"))
   # skipped bands survive the round trip
   expect_equal(st$ladders[[1]]$skip, c(0, 1))
-  gel2 <- tidygels:::gadget_gel(gel, st$strips, st$ladders)
-  expect_equal(gel2$strips[[1]]$to, c(0.85, 0.52))
-  expect_equal(gel2$ladders[[1]]$sizes, c(100, 55))
+  expect_equal(tidygels:::ladder_sizes(st$ladders[[1]]), c(100, 55))
 })
 
 test_that("the gadget draws lines and marks ladders from clicks", {
@@ -32,10 +28,10 @@ test_that("the gadget draws lines and marks ladders from clicks", {
     expect_equal(state$sel$end, "to")
     session$setInputs(click = list(x = 98, y = 44))
     expect_equal(state$strips[[1]]$to, c(98 / 120, 44 / 80))
-    # a second line on the same image gets its own label
+    # a second line on the same image gets its own name
     session$setInputs(click = list(x = 20, y = 70))
     session$setInputs(click = list(x = 100, y = 70))
-    expect_equal(state$strips[[2]]$args$label, "blot 2")
+    expect_equal(state$strips[[2]]$name, "blot 2")
 
     session$setInputs(tool = "ladder", ladder = "PageRuler Plus Prestained", anchor = "130")
     session$setInputs(click = list(x = 10, y = 20))
@@ -49,8 +45,12 @@ test_that("the gadget draws lines and marks ladders from clicks", {
     session$setInputs(key = list(key = "S", shift = TRUE))
     expect_equal(tidygels:::ladder_sizes(state$ladders[[1]]), c(130, 100, 70))
     session$setInputs(key = list(key = "s", shift = FALSE))
-    out <- tidygels:::gadget_gel(gel, state$strips, state$ladders)
+    file <- file.path(withr::local_tempdir(), "placements.R")
+    capture.output(suppressMessages(
+      out <- tidygels:::gadget_done(gel, list(strips = state$strips, ladders = state$ladders), "fig", file)
+    ))
     expect_length(out$strips, 2)
+    expect_equal(names(out$placed), c("blot", "blot 2"))
     expect_equal(out$ladders[[1]]$sizes, c(130, 100, 55))
   })
 })
@@ -60,7 +60,7 @@ test_that("keys delete, nudge and deselect", {
   images <- read_blots(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_ladder("blot", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained", anchor = 100)
+    place_ladder("blot", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained", anchor = 100)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "100")
@@ -93,7 +93,7 @@ test_that("line ends, marks and new lines can be dragged", {
   images <- read_blots(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_ladder("blot", x = 0.1, y = 0.3, sizes = 70)
+    place_ladder("blot", x = 0.1, y = 0.3, sizes = 70)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")
@@ -124,7 +124,7 @@ test_that("the overlay sent to the browser matches the strip's box", {
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(0.1, 0.4), to = c(0.9, 0.55), span = c(2, 5)) |>
     remove_lanes(3) |>
-    add_ladder("blot", x = 0.1, y = 0.3, sizes = 70)
+    place_ladder("blot", x = 0.1, y = 0.3, sizes = 70)
   st <- tidygels:::gadget_state(gel)
   ov <- tidygels:::gadget_overlay(gel, st, "blot", sel = NULL, pending = c(0.2, 0.2), span = c(2, 4))
   s <- ov$strips[[1]]
@@ -176,7 +176,7 @@ test_that("the gadget shows marks and strips of the whole membrane", {
   images$membrane <- "m1"
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_ladder("white", x = 0.1, y = 0.375, sizes = 100)
+    place_ladder("white", x = 0.1, y = 0.375, sizes = 100)
   st <- tidygels:::gadget_state(gel)
   ov <- tidygels:::gadget_overlay(gel, st, "white", sel = NULL, pending = NULL, span = NULL)
   expect_length(ov$strips, 0)

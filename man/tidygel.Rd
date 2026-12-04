@@ -4,7 +4,7 @@
 \alias{tidygel}
 \title{Start a gel figure}
 \usage{
-tidygel(images, n_lanes, geometry = NULL)
+tidygel(images, n_lanes)
 }
 \arguments{
 \item{images}{A data frame of images from \code{\link[=read_blots]{read_blots()}}, with unique
@@ -14,11 +14,6 @@ names. Images with the same \code{membrane} share their ladder marks (see
 \item{n_lanes}{Number of lanes on the membranes, counting all lanes the
 strips run across, including ladder lanes and lanes to be left out of
 the figure with \code{\link[=remove_lanes]{remove_lanes()}}.}
-
-\item{geometry}{Path of a geometry folder, which holds where the strips
-and ladder marks are on the images (see \link{geometry_format}). Without it,
-the points are given in the code. The folder doesn't need to exist yet:
-\code{\link[=draw_strips]{draw_strips()}} writes it.}
 }
 \value{
 A \code{tidygel} object.
@@ -26,7 +21,7 @@ A \code{tidygel} object.
 \description{
 A gel is one column of strips that share one set of lanes. Strips are cut
 out of the images with \code{\link[=add_strip]{add_strip()}}, lanes are labelled with
-\code{\link[=label_lanes]{label_lanes()}}, size markers come from \code{\link[=add_ladder]{add_ladder()}}, and the gel is
+\code{\link[=label_lanes]{label_lanes()}}, size markers come from \code{\link[=place_ladder]{place_ladder()}}, and the gel is
 drawn when it is printed, saved with \code{\link[=save_gel]{save_gel()}} or placed in a
 'tidylayouts' layout.
 }
@@ -41,8 +36,9 @@ images <- read_blots("blots")
 tidygel(images, n_lanes = 5) |>
   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
 
-# points from a geometry folder written by draw_strips()
-tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+# lines from a placement written by draw_strips()
+tidygel(images, n_lanes = 5) |>
+  load_placement("fig1") |>
   add_strip("pStat1")
 }
 }

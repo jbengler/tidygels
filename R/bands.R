@@ -1,0 +1,166 @@
+#' Place band marks for labels
+#'
+#' Marks bands on an image, so that a strip can have several labels, each
+#' pointing at its band: for example the phosphorylated and the total
+#' protein, two isoforms, or a nonspecific band. Give the texts in
+#' [add_strip()] as a vector, from top to bottom:
+#' `add_strip("Stat1", label = c("pSTAT1", "STAT1"))`. The marks only say
+#' where the bands are.
+#'
+#' Use [draw_strips()] to click the bands (the Bands tool); it writes the
+#' `place_bands()` calls into a placement function (see [load_placement()]).
+#'
+#' Marks belong to the image they were clicked on (unlike ladder marks, they
+#' are not shared by the images of a membrane: channels show different
+#' proteins), and label every strip of that image whose box contains them.
+#' Only the height of a mark counts, measured across the strip, so click on
+#' the band itself: in a tilted strip, the height changes along the line.
+#'
+#' @param gel A [tidygel()].
+#' @param image Name of the image the bands were marked on.
+#' @param x,y Positions of the bands, in relative coordinates of the image.
+#'
+#' @returns The gel with the marks placed. New marks for an image replace
+#'   the earlier ones for that image.
+#' @examples
+#' \dontrun{
+#' gel |>
+#'   add_strip("Stat1", from = c(0.12, 0.6), to = c(0.72, 0.59),
+#'             label = c("pSTAT1", "STAT1")) |>
+#'   place_bands("Stat1", x = c(0.3, 0.3), y = c(0.585, 0.605))
+#' }
+#' @export
+place_bands <- function(gel, image, x, y) {
+  check_tidygel(gel)
+  gel <- record_call(gel, "place_bands", match.call(), environment())
+  if (!rlang::is_string(image) || !image %in% gel$images$name) {
+    cli::cli_abort(c(
+      "{.arg image} must be the name of one of the gel's images.",
+      "i" = "Images: {.val {gel$images$name}}."
+    ))
+  }
+  if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) || length(x) < 1 || anyNA(x) || anyNA(y)) {
+    cli::cli_abort("{.arg x} and {.arg y} must be numeric vectors of the same length, without missing values.")
+  }
+  if (any(c(x, y) < 0 | c(x, y) > 1)) {
+    cli::cli_abort("{.arg x} and {.arg y} must be relative coordinates between 0 and 1.")
+  }
+  o <- order(y)
+  gel$bands <- Filter(function(b) b$image != image, gel$bands)
+  gel$bands[[length(gel$bands) + 1]] <- list(image = image, x = as.numeric(x)[o], y = as.numeric(y)[o])
+  gel
+}
+
+# Band marks of the strip's image that fall inside the strip's box, as
+# positions from the top of the strip (0 = top edge, 1 = bottom edge),
+# sorted from top to bottom. `strip` needs image, from, to, above, below,
+# span and edges (as from add_strip() or gadget_strip()).
+strip_bands <- function(gel, strip, bands = gel$bands) {
+  b <- Filter(function(b) identical(b$image, strip$image), bands)
+  if (length(b) == 0 || length(b[[1]]$y) == 0) {
+    return(numeric())
+  }
+  b <- b[[1]]
+  image <- gel$images[gel$images$name == strip$image, ]
+  fr <- strip_frame(strip, image)
+  p <- image_to_frame(fr, b$x * image$width, b$y * image$height)
+  pos <- (p$v + fr$above) / (fr$above + fr$below)
+  inside <- pos >= 0 & pos <= 1 & p$u >= min(fr$edges) & p$u <= max(fr$edges)
+  sort(pos[inside])
+}
+
+# The labels of a strip, matched to its band marks: list(text, target) with
+# target the band's position from the top (0 to 1), or NA for one label
+# centred on a strip without marks. Errors if they don't match.
+strip_labels <- function(gel, strip, call = rlang::caller_env()) {
+  label <- strip$label
+  pos <- strip_bands(gel, strip)
+  if (length(pos) == 0) {
+    if (length(label) > 1) {
+      cli::cli_abort(c(
+        "Strip {.val {strip_id(strip)}} has {length(label)} labels, but no band marks.",
+        "i" = "Mark its bands with the Bands tool of {.fn draw_strips} (or {.fn place_bands}), one per label."
+      ), call = call)
+    }
+    if (is.na(label)) {
+      return(list(text = character(), target = numeric()))
+    }
+    return(list(text = label, target = NA_real_))
+  }
+  if (length(label) != length(pos)) {
+    cli::cli_abort(c(
+      "Strip {.val {strip_id(strip)}} has {length(label)} label{?s}, but {length(pos)} band mark{?s}.",
+      "i" = "Give one label per marked band, from top to bottom ({.code NA} for a band without a label)."
+    ), call = call)
+  }
+  keep <- !is.na(label)
+  list(text = label[keep], target = pos[keep])
+}
+
+# Text positions for labels at targets t (mm from the top of a strip of
+# height H, sorted): as close to their targets as possible, at least h
+# apart, inside the strip. Moving labels as little as possible (least
+# squares) under the spacing is an isotonic regression; the strip's edges
+# are then enforced by pushing labels in from both ends. Labels that need
+# more room than the strip has are spread evenly around its middle.
+spread_labels <- function(t, h, H) {
+  n <- length(t)
+  if (n == 0) {
+    return(numeric())
+  }
+  if (n * h > H) {
+    return(H / 2 + (seq_len(n) - (n + 1) / 2) * h)
+  }
+  k <- seq_len(n) - 1
+  d <- if (n > 1) stats::isoreg(t - k * h)$yf + k * h else t
+  d[1] <- max(d[1], h / 2)
+  if (n > 1) for (i in 2:n) d[i] <- max(d[i], d[i - 1] + h)
+  d[n] <- min(d[n], H - h / 2)
+  if (n > 1) for (i in (n - 1):1) d[i] <- min(d[i], d[i + 1] - h)
+  d
+}
+
+# The label column of one strip: texts, and pointers from the bands when
+# there are marks. `pointer` is the width of the pointer column in mm (0
+# when no strip of the gel has band marks), `H` the strip's height in mm.
+label_grob <- function(lab, H, fs, pointer, lwd, call = rlang::caller_env()) {
+  gp <- grid::gpar(fontsize = fs)
+  n <- length(lab$text)
+  if (n == 0) {
+    return(NULL)
+  }
+  x_text <- grid::unit(if (pointer > 0) pointer else 1.2, "mm")
+  if (n == 1 && is.na(lab$target)) {
+    return(grid::textGrob(lab$text, x = x_text, hjust = 0, gp = gp))
+  }
+  h <- fs * pt_to_mm * 1.15
+  t <- lab$target * H
+  d <- spread_labels(t, h, H)
+  y <- function(v) grid::unit(1, "npc") - grid::unit(v, "mm")
+  bend <- pointer * 0.4
+  end <- pointer - 0.4
+  moved <- abs(d - t) > 0.05
+  # a staircase where a label had to move: out from the band, up or down to
+  # the label, and into it
+  x0 <- c(rep(0, n), rep(bend, sum(moved)), rep(bend, sum(moved)))
+  x1 <- c(ifelse(moved, bend, end), rep(bend, sum(moved)), rep(end, sum(moved)))
+  y0 <- c(t, t[moved], d[moved])
+  y1 <- c(t, d[moved], d[moved])
+  grid::gTree(children = grid::gList(
+    grid::segmentsGrob(x0 = grid::unit(x0, "mm"), x1 = grid::unit(x1, "mm"), y0 = y(y0), y1 = y(y1),
+                       gp = grid::gpar(lwd = lwd, lineend = "square")),
+    grid::textGrob(lab$text, x = x_text, y = y(d), hjust = 0, gp = gp)
+  ))
+}
+
+warn_crowded_labels <- function(gel, labels, heights, fs) {
+  h <- fs * pt_to_mm * 1.15
+  crowded <- vapply(seq_along(labels), function(i) length(labels[[i]]$text) * h > heights[i], logical(1))
+  if (any(crowded)) {
+    ids <- vapply(gel$strips[crowded], strip_id, character(1))
+    cli::cli_warn(c(
+      "The labels of strip{?s} {.val {ids}} need more height than the strip has; they reach beyond it.",
+      "i" = "Make the strip taller, the font smaller, or leave out a label."
+    ))
+  }
+}

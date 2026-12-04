@@ -7,12 +7,12 @@
 #' horizontal centre line and its width: the strip spans exactly the line.
 #' Use [draw_strips()] to draw the lines with the mouse.
 #'
-#' The line comes from the code or from the gel's geometry folder (see
-#' [geometry_format]). With a geometry folder, `add_strip("RFP")` takes the
-#' line, `span` and `borders` of the strip called `"RFP"` from the folder;
-#' [draw_strips()] writes it. Without one, give `from` and `to`;
-#' [draw_strips()] prints the matching calls. Points, `span` and `borders`
-#' given in the code win over the folder.
+#' The line usually comes from a placement: [draw_strips()] writes
+#' [place_strip()] calls into a placement function, [load_placement()]
+#' applies it, and `add_strip("RFP")` takes the line, `span` and `borders`
+#' of the strip placed as `"RFP"`. Points, `span` and `borders` given in
+#' `add_strip()` win over the placement; with `from` and `to`, a strip needs
+#' no placement at all.
 #'
 #' Lanes are rarely equally wide. Dividers between the lanes are placed
 #' along the line: by default, the first strip divides its line into equal
@@ -32,14 +32,14 @@
 #' an average lane is wide, whatever the resolution of the image.
 #'
 #' @param gel A [tidygel()].
-#' @param strip Name of the strip: a strip of the geometry folder, or,
+#' @param strip Name of the strip: a placed strip (see [place_strip()]), or,
 #'   with `from` and `to`, the name of the image to cut the strip from
 #'   (column `name` of the images).
 #' @param from,to Outer edges of the first and the last lane, as `c(x, y)`
 #'   in relative coordinates of the image: `0` is the left or top edge, `1`
 #'   the right or bottom edge. Band edges are easy to see, so click the outer
 #'   edge of the first band and of the last band. By default from the
-#'   geometry folder.
+#'   placement.
 #' @param height Height of the strip, in lanes, centred on the line.
 #' @param above,below Height above and below the line, in lanes, for bands
 #'   that are not centred in the region to show. Each defaults to half of
@@ -47,13 +47,18 @@
 #' @param label Label on the right of the strip, usually the protein or
 #'   antibody. Defaults to the strip's name; `NA` for none. Strips are
 #'   referred to by their label (or name), so it must be unique in a gel.
+#'   For several labels, each pointing at its band, give a vector from top
+#'   to bottom and mark the bands with [draw_strips()] or [place_bands()]: one
+#'   label per marked band, `NA` for a band without one. The strip is then
+#'   referred to by its name. A single label with one marked band points at
+#'   it; without marks, it is centred.
 #' @param borders Dividers between the lanes the line runs across, as
 #'   positions along the line: `0` is `from`, `1` is `to`. One less than the
-#'   number of lanes in `span`, increasing. By default from the geometry
-#'   folder, else the first strip's dividers, or equal lanes for the first
+#'   number of lanes in `span`, increasing. By default from the
+#'   placement, else the first strip's dividers, or equal lanes for the first
 #'   strip.
 #' @param span The lanes at the ends of the line, as `c(first, last)`. By
-#'   default from the geometry folder, else the line spans all lanes. Use it
+#'   default from the placement, else the line spans all lanes. Use it
 #'   when the outer lanes have no band to click on, for example ladder
 #'   lanes: with `span = c(2, 14)`, the line runs from the outer edge of the
 #'   band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
@@ -62,8 +67,9 @@
 #' @returns The gel with the strip added.
 #' @examples
 #' \dontrun{
-#' # lines from the geometry folder
-#' tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+#' # lines from a placement
+#' tidygel(images, n_lanes = 5) |>
+#'   load_placement("fig1") |>
 #'   add_strip("pStat1", height = 2) |>
 #'   add_strip("Vinculin", above = 1, below = 0.5)
 #'
@@ -81,6 +87,7 @@
 add_strip <- function(gel, strip, from = NULL, to = NULL, height = 2, above = NULL, below = NULL,
                       label = strip, borders = NULL, span = NULL) {
   check_tidygel(gel)
+  gel <- record_call(gel, "add_strip", match.call(), environment())
   mc <- match.call()
   args <- strip_args(mc, environment())
   if (!rlang::is_string(strip) || is.na(strip)) {
@@ -89,29 +96,24 @@ add_strip <- function(gel, strip, from = NULL, to = NULL, height = 2, above = NU
   if (is.null(from) != is.null(to)) {
     cli::cli_abort("Give both {.arg from} and {.arg to}, or neither.")
   }
-  row <- geometry_strip(gel, strip)
+  row <- gel$placed[[strip]]
+  if (is.null(from) && is.null(row)) {
+    known <- names(gel$placed)
+    where <- if (!is.null(gel$placement)) "Placement {.fn {gel$placement$name}}" else "The gel"
+    cli::cli_abort(c(
+      paste(where, "has no strip {.val {strip}}."),
+      "i" = if (length(known) > 0) "Placed strips: {.val {known}}." else if (is.null(gel$placement))
+        "Load a placement with {.fn load_placement}, or give {.arg from} and {.arg to}.",
+      "i" = "Draw strips with {.fn draw_strips}, which writes placements."
+    ))
+  }
   if (is.null(from)) {
-    if (is.null(gel$geometry)) {
-      cli::cli_abort(c(
-        "{.arg from} and {.arg to} are missing.",
-        "i" = "Give the line in the code, or name a geometry folder in {.code tidygel(geometry = )}.",
-        "i" = "Draw lines with {.fn draw_strips}."
-      ))
-    }
-    if (is.null(row)) {
-      known <- gel$geometry$data$strips$strip
-      cli::cli_abort(c(
-        "The geometry folder {.file {gel$geometry$path}} has no strip {.val {strip}}.",
-        "i" = if (length(known) > 0) "Strips: {.val {known}}." else "It has no strips yet.",
-        "i" = "Draw it with {.fn draw_strips}, which writes the folder."
-      ))
-    }
-    from <- c(row$from_x, row$from_y)
-    to <- c(row$to_x, row$to_y)
+    from <- row$from
+    to <- row$to
   }
   image <- if (!is.null(row)) row$image else strip
-  if (is.null(span) && !is.null(row) && !is.na(row$span_first)) span <- c(row$span_first, row$span_last)
-  if (is.null(borders) && !is.null(row)) borders <- geometry_borders(gel, strip)
+  if (is.null(span) && !is.null(row)) span <- row$span
+  if (is.null(borders) && !is.null(row)) borders <- row$borders
   strip_obj <- new_strip(gel, image, from, to, height, above, below, label, borders, span)
   strip_obj$name <- strip
   strip_obj$args <- args
@@ -141,7 +143,7 @@ new_strip <- function(gel, image, from, to, height, above, below, label, borders
     cli::cli_abort(c(
       "{.val {image}} is not one of the gel's images.",
       "i" = "Images: {.val {gel$images$name}}.",
-      "i" = if (!is.null(gel$geometry)) "Strips of the geometry folder: {.val {gel$geometry$data$strips$strip}}."
+      "i" = if (length(gel$placed) > 0) "Placed strips: {.val {names(gel$placed)}}."
     ), call = call)
   }
   check_point(from, "from", call)
@@ -159,9 +161,12 @@ new_strip <- function(gel, image, from, to, height, above, below, label, borders
   if (above + below <= 0) {
     cli::cli_abort("The strip must have a height above zero.", call = call)
   }
-  if (!(length(label) == 1 && (is.na(label) || is.character(label)))) {
-    cli::cli_abort("{.arg label} must be a single string or {.code NA}.", call = call)
+  ok <- (length(label) == 1 && is.na(label)) ||
+    (length(label) >= 1 && (is.character(label) || all(is.na(label))) && !all(is.na(label)))
+  if (!ok) {
+    cli::cli_abort("{.arg label} must be a string, a vector of strings from top to bottom, or {.code NA}.", call = call)
   }
+  label <- if (length(label) == 1 && is.na(label)) NA_character_ else as.character(label)
   n <- n_lanes(gel)
   if (!is.null(span)) {
     if (!is.numeric(span) || length(span) != 2 || anyNA(span) || any(span < 1) || any(span > n) ||
@@ -230,7 +235,7 @@ check_length <- function(x, arg, call, zero = FALSE) {
 }
 
 strip_id <- function(strip) {
-  if (is.na(strip$label)) strip$name %||% strip$image else strip$label
+  if (length(strip$label) != 1 || is.na(strip$label)) strip$name %||% strip$image else strip$label
 }
 
 find_strips <- function(gel, strip, call = rlang::caller_env()) {

@@ -370,6 +370,85 @@ and prints code. Working name to be decided (see open questions).
   `adjust_exposure()` call from it is possible later. Gamma and local
   contrast are left out.
 
+## Placement files (implemented, 2026-12-04; replaces the geometry folder)
+
+The gadget delivers only code, so the whole workflow is a reproducible
+recipe. Measurements move from the CSV geometry folder to R functions in an
+`.R` file; decisions stay in the script.
+
+- **One default file** (decided): `placements.R` next to the script.
+  Flexibility comes from function names within that file (`fig2b()`,
+  `fig2b_v2()`, one per gel or version), not from several files. `file =`
+  is still an argument everywhere.
+- **Placement only** (decided): the generated function holds only
+  `place_images()`, `place_strip()`, `place_ladder()` and `place_bands()`
+  calls. `add_ladder()` / `add_bands()` were renamed to `place_ladder()` /
+  `place_bands()`: they only record positions. Which strips, their order,
+  `height`, `label` etc. stay in the script: `add_strip("RFP", height = 2)`
+  takes its line from `gel$placed`. Points / `span` / `borders` given in
+  `add_strip()` win.
+- **Loading** (decided): no `source()`. `load_placement(gel, name, file =
+  "placements.R")` parses the file with srcrefs, finds `name <-
+  function(gel)`, walks its body and allows only `{`, `(`, `c`, `-`, the
+  `place_*()` verbs, the argument and constants; evaluates only that
+  definition in an environment under the package namespace, applies it,
+  and remembers name and file on the gel. The rest of the file never runs.
+- **Checks** carry over: strip added but not placed is an error (with a
+  hint); placed but unused gets a message with the `add_strip()` line when
+  the gel is drawn; `place_images()` warns when an image name points to
+  another file or channel; strips of images not in the gel are left out
+  with a warning.
+- **Writing**: Done replaces the function of that name in the file (by its
+  srcref lines; comments and other functions survive) or appends it; a new
+  file gets a header. Values rounded to 4 decimals. `draw_strips(gel, name
+  = )` defaults to the loaded placement's name; without one it errors
+  before opening ("Name the placement"). The print-the-code mode (no
+  folder) is gone: there is one mechanism.
+- **Recipe**: every verb records its call with evaluated arguments
+  (`gel$recipe`, tagged with the placement it came from); `gel_recipe()`
+  prints the image table and the flattened pipeline, the placement's calls
+  indented under a `# load_placement(...)` comment. Done rebuilds the gel by
+  replaying the recipe with the new placement (`replay_recipe()`), skipping
+  `add_strip()` for strips deleted in the gadget (with a warning), and
+  appends the new strips.
+- **No code strings, no function factories**: the function is the text; a
+  plain `function(gel) gel |> place_...()` is the most readable form.
+
+## Band labels (implemented, 2026-12-04)
+
+Several labels per strip, pointing at bands (phospho and total protein, an
+isoform, a nonspecific band).
+
+- **Gadget**: a third tool, "Bands", next to Line and Ladder. Click on the
+  band itself; the point is projected onto the strip's vertical axis, so
+  tilted strips work. Marks belong to the image they were clicked on (not
+  pooled per membrane: channels show different proteins) and show on every
+  strip of that image whose box contains them.
+- **Geometry folder**: a fourth table, `bands.csv` (`image`, `x`, `y`).
+- **Text in code** (decided 2026-12-04): `label` becomes a vector, top to
+  bottom: `add_strip("RFP", label = c("pStat1", "Stat1"))`. No numbered
+  marks (they shift silently when one is deleted). One label without marks
+  is centred as now; otherwise the number of labels must equal the number of
+  marks inside the strip, or it is an error naming both counts.
+- **Layout**: a tick at the band, then a `_|‾` staircase pointer to the
+  text. Text positions are moved apart as little as possible, at least one
+  line height apart (1D, exact, stable; not ggrepel), kept within the
+  strip's height where possible, else spread into the gaps with a warning.
+  The dogleg is drawn only when a label has moved. The pointers get a fixed
+  column for the whole gel, so labels stay left-aligned. The same spacing
+  can later fix crowded ladder sizes.
+- **Implementation notes** (`R/bands.R`): `place_bands(gel, image, x, y)`
+  (first `add_bands()`) replaces the image's earlier marks, like
+  `place_ladder()`. A strip with a
+  label vector is referred to by its name. `NA` in the vector leaves a band
+  unlabelled. Spacing: least squares under the minimum distance
+  (isotonic regression), then pushed inside the strip from both ends; if
+  the labels need more height than the strip, they are spread evenly around
+  its middle with a warning. The pointer column is 3 mm; the gadget writes
+  each label next to its mark once the counts match, numbers them before.
+  Marks label every strip of their image that contains them, so a second
+  strip over the same bands needs the same number of labels.
+
 ## Flipping a gel (2026-12-04)
 
 `flip_gel()` mirrors the whole gel left to right: the figure shows the lanes
@@ -379,12 +458,12 @@ verb, not a membrane verb: all strips must stay in sync with one set of lane
 labels, so they can only be flipped together. A per-membrane flip (one image
 taken the other way round) was discussed and left out. The flip is applied
 after `remove_lanes()` / `reorder_lanes()`, which keep membrane numbers.
-Lines and the geometry folder stay in original image coordinates; the source
+Lines and placements stay in original image coordinates; the source
 data shows the original images with figure positions numbered in the crop
 boxes. Inverting brightness stays per strip (`adjust_exposure(invert = )`,
 automatic by default); no `add_strip(inverted = )`.
 
-## Geometry file (implemented, 2026-12-04)
+## Geometry file (implemented, then replaced by placement files, 2026-12-04)
 
 Pasting the gadget's code into the script is the weak spot of the workflow.
 Measurements (where was clicked) and decisions (what the figure shows) are

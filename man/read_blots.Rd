@@ -44,7 +44,7 @@ extension (plus the channel for multi-channel images); change it with
 example the channels of a two-colour fluorescent scan or the signal and
 the white-light image of a chemiluminescence imager, share the column
 \code{membrane}. Ladder marks are pooled across the images of a membrane:
-bands marked on one of them (see \code{\link[=add_ladder]{add_ladder()}}) are shown on strips
+bands marked on one of them (see \code{\link[=place_ladder]{place_ladder()}}) are shown on strips
 from all of them. The channels of one file are one membrane; images
 from different files get different membranes. Give images the same
 \code{membrane} when the membrane has not moved between them. Their

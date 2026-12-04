@@ -40,6 +40,7 @@ adjust_exposure <- function(gel, min = "p0.1", max = "p99.9", invert = NA, strip
     return(forward_verb("adjust_exposure", gel, sys.call(), parent.frame()))
   }
   rlang::check_dots_empty()
+  gel <- record_call(gel, "adjust_exposure", match.call(), environment())
   check_limit(min, "min")
   check_limit(max, "max")
   if (!(length(invert) == 1 && is.logical(invert))) {
@@ -129,6 +130,7 @@ adjust_size <- function(gel, width = NULL, height = NULL, units = c("mm", "cm", 
     return(forward_verb("adjust_size", gel, sys.call(), parent.frame()))
   }
   rlang::check_dots_empty()
+  gel <- record_call(gel, "adjust_size", match.call(), environment())
   units <- rlang::arg_match(units)
   f <- c(mm = 1, cm = 10, `in` = 25.4)[[units]]
   if (!is.null(height)) {
@@ -171,6 +173,7 @@ adjust_size <- function(gel, width = NULL, height = NULL, units = c("mm", "cm", 
 #' @export
 adjust_lane_labels <- function(gel, angle = NULL, fontsize = NULL) {
   check_tidygel(gel)
+  gel <- record_call(gel, "adjust_lane_labels", match.call(), environment())
   if (!is.null(angle) && !(is.numeric(angle) && length(angle) == 1 && angle %in% c(0, 45, 90))) {
     cli::cli_abort("{.arg angle} must be 0, 45 or 90.")
   }

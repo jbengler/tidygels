@@ -1,23 +1,22 @@
-#' Add size markers from a ladder
+#' Place size markers from a ladder
 #'
 #' Marks the bands of a ladder (molecular weight or DNA size marker) on an
 #' image. The marks belong to the membrane, not to a strip: every strip cut
 #' from an image of the same membrane shows the marks that fall inside it, as
 #' ticks with sizes on its left side. Use [draw_strips()] to click the bands;
-#' it prints the matching `add_ladder()` call, or writes the marks to the
-#' gel's geometry folder (see [geometry_format]), which needs no
-#' `add_ladder()` call at all. Choose the sizes shown with [adjust_ladder()].
+#' it writes the `place_ladder()` calls into a placement function (see
+#' [load_placement()]). Choose the sizes shown with [adjust_ladder()].
 #'
 #' Sizes are either given directly with `sizes`, or taken from a ladder of
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
 #' first band given (`anchor`), and the following bands get the next sizes of
 #' the ladder. With both `ladder` and `sizes`, the sizes are checked against
-#' the ladder, which is how [draw_strips()] prints the call: bands that were
+#' the ladder, which is how [draw_strips()] writes the call: bands that were
 #' skipped (faint, merged or cut off) are simply missing from `sizes`.
 #'
 #' @section Several images of a membrane: Images with the same `membrane`
 #'   (see [read_blots()]) pool their ladder marks. Mark each band on the
-#'   image where it is visible, with one `add_ladder()` call per image: for
+#'   image where it is visible, with one `place_ladder()` call per image: for
 #'   example the coloured bands of a prestained ladder in the red and the
 #'   green channel of a fluorescent scan, or the whole ladder on the
 #'   white-light image of a chemiluminescence blot, whose signal image does
@@ -33,20 +32,21 @@
 #' @param ladder Name of a ladder in [gel_ladders()].
 #' @param anchor Size of the first band, when `sizes` is not given.
 #'
-#' @returns The gel with the ladder added. A new ladder for an image replaces
-#'   the earlier one for that image; ladders on other images of the membrane
-#'   are kept, and so are marks of the geometry folder on other images.
+#' @returns The gel with the ladder placed. A new ladder for an image
+#'   replaces the earlier one for that image; ladders on other images of the
+#'   membrane are kept.
 #' @examples
 #' \dontrun{
 #' gel |>
-#'   add_ladder("pStat1_white", ladder = "Precision Plus Protein",
-#'              x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
-#'              sizes = c(150, 100, 75)) |>
+#'   place_ladder("pStat1_white", ladder = "Precision Plus Protein",
+#'                x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
+#'                sizes = c(150, 100, 75)) |>
 #'   adjust_ladder(show = c(100, 75))
 #' }
 #' @export
-add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL) {
+place_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL) {
   check_tidygel(gel)
+  gel <- record_call(gel, "place_ladder", match.call(), environment())
   mc <- match.call()
   args <- strip_args(mc, environment())
   if (!rlang::is_string(image) || !image %in% gel$images$name) {
@@ -149,8 +149,8 @@ strip_marks <- function(gel, strip) {
 #'
 #' Strips show the ladder marks that fall inside them, as ticks with sizes
 #' on their left side. Journals usually prefer a few, labelled sizes; choose
-#' them here. The marks themselves come from [add_ladder()] or the geometry
-#' folder (see [geometry_format]).
+#' them here. The marks themselves come from [place_ladder()], usually in a
+#' placement (see [load_placement()]).
 #'
 #' @param gel A [tidygel()].
 #' @param show Sizes to show on the strips, in the unit of the ladders, for
@@ -164,6 +164,7 @@ strip_marks <- function(gel, strip) {
 #' @export
 adjust_ladder <- function(gel, show = NULL) {
   check_tidygel(gel)
+  gel <- record_call(gel, "adjust_ladder", match.call(), environment())
   if (!is.null(show) && (!is.numeric(show) || length(show) == 0 || anyNA(show))) {
     cli::cli_abort("{.arg show} must be a numeric vector of sizes, or {.code NULL} for all.")
   }
@@ -174,7 +175,7 @@ adjust_ladder <- function(gel, show = NULL) {
 #' Ladders
 #'
 #' The catalogue of ladders (molecular weight and DNA size markers) that
-#' [add_ladder()] and [draw_strips()] know. Use the name in `ladder`. Ladders
+#' [place_ladder()] and [draw_strips()] know. Use the name in `ladder`. Ladders
 #' that are not in the catalogue can always be used by giving the sizes
 #' directly.
 #'

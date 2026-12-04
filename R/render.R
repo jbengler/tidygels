@@ -33,8 +33,12 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   has_marks <- length(marks) > 0
   tick <- 1
   mark_w <- if (has_marks) max(text_mm(c(marks, ladder_unit(gel)), fs)) + tick + 0.8 else 0
-  labels <- vapply(gel$strips, function(s) if (is.na(s$label)) "" else s$label, character(1))
-  label_w <- if (any(nzchar(labels))) max(text_mm(labels, fs)) + 1.2 else 0
+  labels <- lapply(gel$strips, strip_labels, gel = gel, call = call)
+  # a column for the pointers from the bands, the same for all strips
+  pointer <- if (any(vapply(labels, function(l) any(!is.na(l$target)), logical(1)))) 3 else 0
+  texts <- unlist(lapply(labels, `[[`, "text"))
+  label_w <- if (length(texts) > 0 && any(nzchar(texts))) max(text_mm(texts, fs)) + max(pointer, 1.2) + 0.5 else 0
+  warn_crowded_labels(gel, labels, vapply(strips, `[[`, numeric(1), "height"), fs)
 
   # header rows
   header <- header_rows(gel, lw, fs, st$lane_angle, lp)
@@ -113,11 +117,9 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
       gt <- gtable::gtable_add_grob(gt, grid::gTree(children = g), t = row, l = 1,
                                     name = paste0("marks-", i), clip = "off")
     }
-    if (nzchar(labels[i])) {
-      gt <- gtable::gtable_add_grob(
-        gt, grid::textGrob(labels[i], x = grid::unit(1.2, "mm"), hjust = 0, gp = gp_text),
-        t = row, l = 3, name = paste0("label-", i), clip = "off"
-      )
+    lg <- label_grob(labels[[i]], b$height, fs, pointer, lwd)
+    if (!is.null(lg)) {
+      gt <- gtable::gtable_add_grob(gt, lg, t = row, l = 3, name = paste0("label-", i), clip = "off")
     }
   }
   gt

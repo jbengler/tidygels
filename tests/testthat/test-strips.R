@@ -16,8 +16,8 @@ test_that("images of a membrane pool their ladder marks", {
   strip_gel <- function(images) {
     tidygel(images, 5) |>
       add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), above = 1, below = 1) |>
-      add_ladder("white", x = c(0.1, 0.1), y = c(30, 45) / 80, sizes = c(100, 70)) |>
-      add_ladder("blot", x = 20 / 120, y = 45.5 / 80, sizes = 70)
+      place_ladder("white", x = c(0.1, 0.1), y = c(30, 45) / 80, sizes = c(100, 70)) |>
+      place_ladder("blot", x = 20 / 120, y = 45.5 / 80, sizes = 70)
   }
   # different membranes: the white-light marks stay on their image
   gel <- strip_gel(images)
@@ -29,9 +29,9 @@ test_that("images of a membrane pool their ladder marks", {
   # 70 is marked on both images: mean position (20 px box above the line)
   expect_equal(marks$pos, c(10, 25.25) / 40)
   # a new ladder replaces only the one of its own image
-  gel2 <- add_ladder(gel, "blot", x = 0.1, y = 0.3, sizes = 130)
+  gel2 <- place_ladder(gel, "blot", x = 0.1, y = 0.3, sizes = 130)
   expect_length(gel2$ladders, 2)
-  expect_error(add_ladder(gel, c("blot", "white"), x = 0.1, y = 0.3, sizes = 70), "membrane")
+  expect_error(place_ladder(gel, c("blot", "white"), x = 0.1, y = 0.3, sizes = 70), "membrane")
   # the overview of the signal image shows the white-light marks too
   m <- tidygels:::membrane_marks(gel, "blot", all = TRUE)
   expect_equal(nrow(m), 3)
@@ -179,13 +179,13 @@ test_that("ladder marks are projected onto strips", {
   images <- read_blots(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), above = 0.5, below = 1.5) |>
-    add_ladder("blot", x = 20 / 120, y = 60 / 80, ladder = "PageRuler Plus Prestained", anchor = 70)
+    place_ladder("blot", x = 20 / 120, y = 60 / 80, ladder = "PageRuler Plus Prestained", anchor = 70)
   marks <- tidygels:::strip_marks(gel, gel$strips[[1]])
   expect_equal(marks$size, 70)
   # 10 px above + 20 px down out of 40 px
   expect_equal(marks$pos, 30 / 40)
   expect_error(
-    add_ladder(gel, "blot", x = c(0.1, 0.1), y = c(0.2, 0.3), ladder = "PageRuler Plus Prestained", sizes = c(70, 60)),
+    place_ladder(gel, "blot", x = c(0.1, 0.1), y = c(0.2, 0.3), ladder = "PageRuler Plus Prestained", sizes = c(70, 60)),
     "Not bands of"
   )
   with_show <- adjust_ladder(gel, show = 55)
@@ -199,7 +199,7 @@ test_that("a gel renders to a gtable with panels and saves", {
   gel <- tidygel(images, 5) |>
     label_lanes(data.frame(g = c(NA, "x", "x", "y", "y"), l = c(NA, "1", "2", "1", "2"))) |>
     add_strip("blot", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1.5) |>
-    add_ladder("blot", x = 20 / 120, y = 0.55, sizes = 70)
+    place_ladder("blot", x = 20 / 120, y = 0.55, sizes = 70)
   gt <- suppressWarnings(tidygels:::gel_gtable(gel))
   expect_true(any(grepl("^panel", gt$layout$name)))
   expect_equal(as.numeric(gt$widths)[2], 5 * 4)

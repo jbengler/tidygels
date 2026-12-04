@@ -6,6 +6,8 @@
 \usage{
 draw_strips(
   gel,
+  name = NULL,
+  file = NULL,
   image = NULL,
   clipboard = FALSE,
   viewer = shiny::dialogViewer("tidygels: draw strips", width = 1300, height = 850)
@@ -14,51 +16,62 @@ draw_strips(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}, with or without strips.}
 
+\item{name}{Name of the placement function to write. By default the
+placement the gel was loaded from.}
+
+\item{file}{The file of placements. By default the file the gel's
+placement was loaded from, else \code{"placements.R"}.}
+
 \item{image}{Name of the image to show first.}
 
-\item{clipboard}{Also copy the printed code to the clipboard (needs the
-'clipr' package).}
+\item{clipboard}{Also copy the \code{add_strip()} calls for new strips to the
+clipboard (needs the 'clipr' package).}
 
 \item{viewer}{Where to show the gadget, see \code{\link[shiny:runGadget]{shiny::runGadget()}}.}
 }
 \value{
-The gel with the drawn strips and ladders, invisibly.
+The gel built again by its recipe (see \code{\link[=gel_recipe]{gel_recipe()}}) with the
+new placement, and new strips added at the end, invisibly.
 }
 \description{
-Opens the images of a gel in a Shiny gadget with two tools. What happens
-when you click Done depends on the gel:
+Opens the images of a gel in a Shiny gadget with three tools. When you
+click Done, it writes where you clicked as a placement function into a
+file of placements (\code{placements.R} by default): \code{\link[=place_strip]{place_strip()}},
+\code{\link[=place_ladder]{place_ladder()}} and \code{\link[=place_bands]{place_bands()}} calls, applied with
+\code{\link[=load_placement]{load_placement()}}. The gadget only places; what the figure shows stays
+in the script, which adds the strips by name: \code{add_strip("RFP", height = 2)}. Cancel writes nothing.
 }
 \details{
-\itemize{
-\item With a geometry folder (\code{tidygel(geometry = )}, see
-\link{geometry_format}), the gadget writes the lines, lane dividers and
-ladder marks to the folder, and the script names the strips:
-\code{add_strip("RFP")}. It lists the \code{add_strip()} calls to add for strips
-that the script doesn't add yet. Cancel writes nothing.
-\item Without one, it prints the matching \code{\link[=add_strip]{add_strip()}} and \code{\link[=add_ladder]{add_ladder()}}
-calls, to paste into your script.
-}
-
-Either way, the gadget only points: what the figure shows stays in the
-script.
+The file can hold many placements, one function each: for several
+figures, or versions of one. Without \code{name}, Done replaces the placement
+the gel was loaded from; give \code{name} to write another one (a new name
+adds a function, an existing one replaces it). A first placement needs a
+name.
 \itemize{
 \item \strong{Line tool}: click the outer edge of the first band (on the left),
 then the outer edge of the last band (on the right). Each line becomes
 one strip; the box shows the region that will be cut out, divided into
 lanes. Drag a lane divider where it doesn't sit between the lanes; the
-call then gets \code{borders}. Dividers of the first strip are taken over by
-later strips and place the lane labels, so fix them there first. Instead
-of two clicks, you can also drag from one edge to the other. Drag the
-end of a line to move it, or click it and then click where it should
-go. A line runs from the first to the last lane; if the outer lanes
-have no band to click on (ladder lanes, for example), give \code{span} in
-the code (it is then also written to the geometry folder). The height
-and all other settings of a strip stay in the code.
+placement then gets \code{borders}. Dividers of the first strip are taken
+over by later strips and place the lane labels, so fix them there
+first. Instead of two clicks, you can also drag from one edge to the
+other. Drag the end of a line to move it, or click it and then click
+where it should go. A line runs from the first to the last lane; if the
+outer lanes have no band to click on (ladder lanes, for example), give
+\code{span} in \code{\link[=add_strip]{add_strip()}} (it is then also written to the placement). The
+height and all other settings of a strip stay in the code. A new line
+is named after its image, then "RFP 2", "RFP 3".
 \item \strong{Ladder tool}: choose the ladder and the size of the first band you
 mark, then click the ladder bands from top to bottom. The size of each
 mark is written next to it. Drag a mark to move it, and click it to
 select it. Changing the ladder or the first size applies to the marks
 of the image shown.
+\item \strong{Bands tool}: click on each band that gets its own label, for
+strips with several labels (see \code{\link[=place_bands]{place_bands()}}). The labels themselves
+are given in the code, top to bottom (\code{add_strip(label = )}); the
+gadget writes each next to its band once their number matches the
+marks in the strip, and numbers the marks until then. Drag a mark to
+move it, click it to select it.
 \item \strong{Keys}, for the selected line end or mark: the arrow keys move it by
 one pixel, Backspace (or Delete) deletes the line or the mark, Esc
 deselects or cancels a started line. For a mark, S skips a band (the
@@ -79,18 +92,25 @@ image keeps its own range. It only changes the display in the gadget
 and never reaches the figure (see \code{\link[=adjust_exposure]{adjust_exposure()}} for that).
 }
 
-Calling \code{draw_strips()} on a gel that already has strips and ladders shows
-them for editing, together with the strips of the geometry folder that
-the script doesn't add. The printed calls keep all arguments you added
-yourself (\code{height}, \code{label}, ...); only the points change. Paste them in
-place of the earlier calls. With a geometry folder, nothing needs to be
-pasted, unless points, \code{span} or \code{borders} are given in the code: they
-win over the folder, and the gadget says so.
+The gadget shows the gel's strips and placements for editing, also placed
+strips the script doesn't add. After Done, it lists the \code{\link[=add_strip]{add_strip()}}
+calls for strips the script doesn't add yet, and warns where the script
+gives points, \code{span} or \code{borders} itself: they win over the placement.
 }
 \examples{
 \dontrun{
 images <- read_blots("blots")
+
+# a first placement
+gel <- tidygel(images, n_lanes = 5) |>
+  draw_strips(name = "fig1")
+
+# the script
 tidygel(images, n_lanes = 5) |>
-  draw_strips()
+  load_placement("fig1") |>
+  add_strip("pStat1", height = 2)
+
+# correct it later: Done replaces fig1()
+gel |> draw_strips()
 }
 }

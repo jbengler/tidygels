@@ -1,36 +1,43 @@
 #' Draw strips and mark ladders with the mouse
 #'
-#' Opens the images of a gel in a Shiny gadget with two tools. What happens
-#' when you click Done depends on the gel:
+#' Opens the images of a gel in a Shiny gadget with three tools. When you
+#' click Done, it writes where you clicked as a placement function into a
+#' file of placements (`placements.R` by default): [place_strip()],
+#' [place_ladder()] and [place_bands()] calls, applied with
+#' [load_placement()]. The gadget only places; what the figure shows stays
+#' in the script, which adds the strips by name: `add_strip("RFP", height =
+#' 2)`. Cancel writes nothing.
 #'
-#' * With a geometry folder (`tidygel(geometry = )`, see
-#'   [geometry_format]), the gadget writes the lines, lane dividers and
-#'   ladder marks to the folder, and the script names the strips:
-#'   `add_strip("RFP")`. It lists the `add_strip()` calls to add for strips
-#'   that the script doesn't add yet. Cancel writes nothing.
-#' * Without one, it prints the matching [add_strip()] and [add_ladder()]
-#'   calls, to paste into your script.
-#'
-#' Either way, the gadget only points: what the figure shows stays in the
-#' script.
+#' The file can hold many placements, one function each: for several
+#' figures, or versions of one. Without `name`, Done replaces the placement
+#' the gel was loaded from; give `name` to write another one (a new name
+#' adds a function, an existing one replaces it). A first placement needs a
+#' name.
 #'
 #' * **Line tool**: click the outer edge of the first band (on the left),
 #'   then the outer edge of the last band (on the right). Each line becomes
 #'   one strip; the box shows the region that will be cut out, divided into
 #'   lanes. Drag a lane divider where it doesn't sit between the lanes; the
-#'   call then gets `borders`. Dividers of the first strip are taken over by
-#'   later strips and place the lane labels, so fix them there first. Instead
-#'   of two clicks, you can also drag from one edge to the other. Drag the
-#'   end of a line to move it, or click it and then click where it should
-#'   go. A line runs from the first to the last lane; if the outer lanes
-#'   have no band to click on (ladder lanes, for example), give `span` in
-#'   the code (it is then also written to the geometry folder). The height
-#'   and all other settings of a strip stay in the code.
+#'   placement then gets `borders`. Dividers of the first strip are taken
+#'   over by later strips and place the lane labels, so fix them there
+#'   first. Instead of two clicks, you can also drag from one edge to the
+#'   other. Drag the end of a line to move it, or click it and then click
+#'   where it should go. A line runs from the first to the last lane; if the
+#'   outer lanes have no band to click on (ladder lanes, for example), give
+#'   `span` in [add_strip()] (it is then also written to the placement). The
+#'   height and all other settings of a strip stay in the code. A new line
+#'   is named after its image, then "RFP 2", "RFP 3".
 #' * **Ladder tool**: choose the ladder and the size of the first band you
 #'   mark, then click the ladder bands from top to bottom. The size of each
 #'   mark is written next to it. Drag a mark to move it, and click it to
 #'   select it. Changing the ladder or the first size applies to the marks
 #'   of the image shown.
+#' * **Bands tool**: click on each band that gets its own label, for
+#'   strips with several labels (see [place_bands()]). The labels themselves
+#'   are given in the code, top to bottom (`add_strip(label = )`); the
+#'   gadget writes each next to its band once their number matches the
+#'   marks in the strip, and numbers the marks until then. Drag a mark to
+#'   move it, click it to select it.
 #' * **Keys**, for the selected line end or mark: the arrow keys move it by
 #'   one pixel, Backspace (or Delete) deletes the line or the mark, Esc
 #'   deselects or cancels a started line. For a mark, S skips a band (the
@@ -50,79 +57,97 @@
 #'   image keeps its own range. It only changes the display in the gadget
 #'   and never reaches the figure (see [adjust_exposure()] for that).
 #'
-#' Calling `draw_strips()` on a gel that already has strips and ladders shows
-#' them for editing, together with the strips of the geometry folder that
-#' the script doesn't add. The printed calls keep all arguments you added
-#' yourself (`height`, `label`, ...); only the points change. Paste them in
-#' place of the earlier calls. With a geometry folder, nothing needs to be
-#' pasted, unless points, `span` or `borders` are given in the code: they
-#' win over the folder, and the gadget says so.
+#' The gadget shows the gel's strips and placements for editing, also placed
+#' strips the script doesn't add. After Done, it lists the [add_strip()]
+#' calls for strips the script doesn't add yet, and warns where the script
+#' gives points, `span` or `borders` itself: they win over the placement.
 #'
 #' @param gel A [tidygel()], with or without strips.
+#' @param name Name of the placement function to write. By default the
+#'   placement the gel was loaded from.
+#' @param file The file of placements. By default the file the gel's
+#'   placement was loaded from, else `"placements.R"`.
 #' @param image Name of the image to show first.
-#' @param clipboard Also copy the printed code to the clipboard (needs the
-#'   'clipr' package).
+#' @param clipboard Also copy the `add_strip()` calls for new strips to the
+#'   clipboard (needs the 'clipr' package).
 #' @param viewer Where to show the gadget, see [shiny::runGadget()].
 #'
-#' @returns The gel with the drawn strips and ladders, invisibly.
+#' @returns The gel built again by its recipe (see [gel_recipe()]) with the
+#'   new placement, and new strips added at the end, invisibly.
 #' @examples
 #' \dontrun{
 #' images <- read_blots("blots")
+#'
+#' # a first placement
+#' gel <- tidygel(images, n_lanes = 5) |>
+#'   draw_strips(name = "fig1")
+#'
+#' # the script
 #' tidygel(images, n_lanes = 5) |>
-#'   draw_strips()
+#'   load_placement("fig1") |>
+#'   add_strip("pStat1", height = 2)
+#'
+#' # correct it later: Done replaces fig1()
+#' gel |> draw_strips()
 #' }
 #' @export
-draw_strips <- function(gel, image = NULL, clipboard = FALSE,
+draw_strips <- function(gel, name = NULL, file = NULL, image = NULL, clipboard = FALSE,
                         viewer = shiny::dialogViewer("tidygels: draw strips", width = 1300, height = 850)) {
   rlang::check_installed(c("shiny", "miniUI"), reason = "to draw strips interactively.")
   check_tidygel(gel)
+  name <- name %||% gel$placement$name
+  file <- file %||% gel$placement$file %||% "placements.R"
+  if (is.null(name)) {
+    cli::cli_abort(c(
+      "Name the placement to write, for example {.code draw_strips(gel, name = \"fig1\")}.",
+      "i" = "Done writes it as a function into {.file {file}}; load it with {.fn load_placement}."
+    ))
+  }
+  if (!rlang::is_string(name) || is.na(name) || !nzchar(name)) {
+    cli::cli_abort("{.arg name} must be a single string.")
+  }
+  if (file.exists(file)) placement_defs(file)
   image <- image %||% (if (length(gel$strips) > 0) gel$strips[[1]]$image else gel$images$name[1])
   if (!rlang::is_string(image) || !image %in% gel$images$name) {
     cli::cli_abort("{.arg image} must be the name of one of the gel's images.")
   }
   result <- shiny::runGadget(gadget_ui(gel, image), gadget_server(gel), viewer = viewer, stopOnCancel = FALSE)
   if (is.null(result)) {
-    cli::cli_inform("Cancelled; nothing changed.")
+    cli::cli_inform("Cancelled; nothing written.")
     return(invisible(gel))
   }
-  if (!is.null(gel$geometry)) {
-    return(invisible(gadget_done_geometry(gel, result$strips, result$ladders, clipboard)))
-  }
-  code <- gadget_code(result$strips, result$ladders)
-  cat(code, sep = "\n")
-  if (isTRUE(clipboard)) {
-    rlang::check_installed("clipr", reason = "to copy the code to the clipboard.")
-    clipr::write_clip(code)
-    cli::cli_inform("The code is also on the clipboard.")
-  }
-  invisible(gadget_gel(gel, result$strips, result$ladders))
+  invisible(gadget_done(gel, result, name, file, clipboard))
 }
 
-# Done with a geometry folder: write it, say which strips to add to the
-# script and which settings in the script win over the folder, and return
-# the gel as the script will build it.
-gadget_done_geometry <- function(gel, strips, ladders, clipboard = FALSE) {
-  path <- gel$geometry$path
-  # names written by earlier versions may repeat; the folder needs unique ones
+# Done: write the placement, say which strips to add to the script and which
+# settings in the script win over the placement, and return the gel built
+# again with the new placement.
+gadget_done <- function(gel, result, name, file, clipboard = FALSE) {
+  strips <- result$strips
+  # names must be unique in a placement
   names <- vapply(strips, `[[`, character(1), "name")
   for (i in which(duplicated(names))) {
     strips[[i]]$name <- unique_name(strips[-i], strips[[i]]$image)
     names[i] <- strips[[i]]$name
   }
-  write_geometry(path, gel, strips, ladders)
+  ladders <- result$ladders %||% list()
+  bands <- result$bands %||% list()
+  write_placement(file, placement_code(name, gel, strips, ladders, bands), name)
   n_marks <- sum(vapply(ladders, function(l) length(l$y), integer(1)))
+  n_bands <- sum(vapply(bands, function(b) length(b$y), integer(1)))
   cli::cli_inform(c(
-    "v" = "Wrote {length(strips)} strip{?s} and {n_marks} ladder mark{?s} to {.file {path}}."
+    "v" = "Wrote {.fn {name}} to {.file {file}}: {length(strips)} strip{?s}, {n_marks} ladder mark{?s}, {n_bands} band mark{?s}."
   ))
-  fixed <- Filter(function(s) length(s$fixed) > 0, strips)
-  for (s in fixed) {
+  if (!identical(gel$placement$name, name)) {
+    cli::cli_inform(c("i" = "Load it in the script: {.code load_placement({deparse1(name)}{if (file != 'placements.R') paste0(', file = ', deparse1(file)) else ''})}"))
+  }
+  for (s in Filter(function(s) length(s$fixed) > 0, strips)) {
     cli::cli_warn(c(
-      "The script gives {.arg {s$fixed}} for strip {.val {s$name}}, which {cli::qty(length(s$fixed))}win{?s/} over the geometry folder.",
+      "The script gives {.arg {s$fixed}} for strip {.val {s$name}}, which {cli::qty(length(s$fixed))}win{?s/} over the placement.",
       "i" = "{cli::qty(length(s$fixed))}Remove {?it/them} from its {.fn add_strip} call to use what was drawn."
     ))
   }
   new <- Filter(function(s) !isTRUE(s$in_code), strips)
-  code <- NULL
   if (length(new) > 0) {
     code <- paste0("  add_strip(", vapply(new, function(s) deparse1(s$name), character(1)), ")")
     code <- paste0(code, c(rep(" |>", length(code) - 1), ""))
@@ -134,25 +159,11 @@ gadget_done_geometry <- function(gel, strips, ladders, clipboard = FALSE) {
       cli::cli_inform("The code is also on the clipboard.")
     }
   }
-  # the gel as the script builds it, with the new strips added at the end
-  out <- gel
-  out$geometry$data <- check_geometry(read_geometry(path), gel$images, n_lanes(gel), path)
-  out$strips <- list()
-  out$ladders <- list()
-  out <- geometry_ladders(out, out$geometry$data$marks, path)
-  deleted <- character()
-  for (old in gel$strips) {
-    args <- old$args[setdiff(names(old$args), "strip")]
-    if (!old$name %in% names && is.null(args$from)) {
-      deleted <- c(deleted, old$name)
-      next
-    }
-    out <- do.call(add_strip, c(list(out, old$name), args))
-    out$strips[[length(out$strips)]]$exposure <- old$exposure
-  }
-  for (s in new) {
-    out <- add_strip(out, s$name)
-  }
+  # the gel as the script builds it with this placement, new strips at the end
+  out <- replay_recipe(gel, placement = list(name = name, file = file))
+  deleted <- attr(out, "skipped")
+  attr(out, "skipped") <- NULL
+  for (s in new) out <- add_strip(out, s$name)
   if (length(deleted) > 0) {
     cli::cli_warn(c(
       "Strip{?s} {.val {deleted}} {?was/were} deleted in the gadget, but the script adds {?it/them}.",
@@ -164,11 +175,13 @@ gadget_done_geometry <- function(gel, strips, ladders, clipboard = FALSE) {
 
 # State --------------------------------------------------------------------------
 #
-# The gadget keeps strips as list(image, from, to, args) and ladders as
-# list(image, x, y, sizes, ladder, anchor, skip, args), where args holds all
-# other arguments of the call. Sizes of a ladder from the catalogue follow
-# from the anchor and the skips; without a catalogue ladder, they are kept as
-# given.
+# The gadget keeps strips as list(name, image, from, to, args, in_code,
+# fixed), where args holds span and borders and the strip's other
+# arguments (height, label, ...: for drawing), in_code says whether the
+# script adds the strip, and fixed which points the script gives itself.
+# Ladders are list(image, x, y, sizes, ladder, anchor, skip): sizes of a
+# ladder from the catalogue follow from the anchor and the skips; without a
+# catalogue ladder, they are kept as given. Band marks are list(image, x, y).
 
 gadget_state <- function(gel) {
   strips <- lapply(gel$strips, function(s) {
@@ -177,23 +190,19 @@ gadget_state <- function(gel) {
     list(name = s$name %||% s$image, image = s$image, from = s$from, to = s$to, args = args,
          in_code = TRUE, fixed = intersect(names(s$args), c("from", "to", "span", "borders")))
   })
-  # strips of the geometry folder that the code doesn't add, to edit them too
+  # placed strips that the script doesn't add, to edit them too
   for (name in unused_strips(gel)) {
-    row <- geometry_strip(gel, name)
-    if (!row$image %in% gel$images$name) next
-    args <- list()
-    if (!is.na(row$span_first)) args$span <- c(row$span_first, row$span_last)
-    args$borders <- geometry_borders(gel, name)
+    p <- gel$placed[[name]]
+    args <- Filter(Negate(is.null), list(span = p$span, borders = p$borders))
     strips[[length(strips) + 1]] <- list(
-      name = name, image = row$image, from = c(row$from_x, row$from_y), to = c(row$to_x, row$to_y),
+      name = name, image = p$image, from = p$from, to = p$to,
       args = args, in_code = FALSE, fixed = character()
     )
   }
   ladders <- lapply(gel$ladders, function(l) {
     o <- order(l$y)
     st <- list(image = l$image, x = l$x[o], y = l$y[o], sizes = l$sizes[o], ladder = l$ladder,
-               anchor = NULL, skip = rep(0, length(o)), unit = l$unit,
-               args = l$args[setdiff(names(l$args), c("image", "x", "y", "sizes", "ladder", "anchor"))])
+               anchor = NULL, skip = rep(0, length(o)), unit = l$unit)
     if (!is.null(l$ladder) && !anyNA(l$sizes)) {
       cat_sizes <- find_ladder(l$ladder)$sizes
       idx <- match(st$sizes, cat_sizes)
@@ -202,7 +211,8 @@ gadget_state <- function(gel) {
     }
     st
   })
-  list(strips = strips, ladders = ladders)
+  bands <- lapply(gel$bands, function(b) list(image = b$image, x = b$x, y = b$y))
+  list(strips = strips, ladders = ladders, bands = bands)
 }
 
 # Sizes of a ladder's marks (sorted from top to bottom).
@@ -222,63 +232,6 @@ sort_ladder <- function(l) {
   l$skip <- l$skip[o]
   if (is.null(l$anchor)) l$sizes <- l$sizes[o]
   l
-}
-
-# Code ----------------------------------------------------------------------------
-
-gadget_code <- function(strips, ladders) {
-  calls <- c(
-    vapply(strips, function(s) {
-      format_call("add_strip", s$name %||% s$image, c(
-        list(from = round(s$from, 4), to = round(s$to, 4)), s$args
-      ))
-    }, character(1)),
-    vapply(Filter(function(l) length(l$y) > 0, ladders), function(l) {
-      sizes <- ladder_sizes(l)
-      format_call("add_ladder", l$image, c(
-        list(x = round(l$x, 4), y = round(l$y, 4)),
-        if (!is.null(l$ladder)) list(ladder = l$ladder),
-        list(sizes = sizes),
-        l$args
-      ))
-    }, character(1))
-  )
-  if (length(calls) == 0) {
-    return("# no strips or ladders drawn")
-  }
-  paste0("  ", calls, c(rep(" |>", length(calls) - 1), ""))
-}
-
-format_call <- function(fn, image, args) {
-  parts <- c(
-    deparse1(image),
-    vapply(names(args), function(n) paste(n, "=", deparse1(args[[n]])), character(1), USE.NAMES = FALSE)
-  )
-  paste0(fn, "(", paste(parts, collapse = ", "), ")")
-}
-
-# The gel with the gadget's strips and ladders, keeping display settings of
-# strips that already existed.
-gadget_gel <- function(gel, strips, ladders) {
-  old <- gel$strips
-  old_ids <- vapply(old, strip_id, character(1))
-  out <- gel
-  out$strips <- list()
-  out$ladders <- list()
-  for (s in strips) {
-    out <- do.call(add_strip, c(list(out, s$name %||% s$image, from = s$from, to = s$to), s$args))
-    new <- out$strips[[length(out$strips)]]
-    i <- match(strip_id(new), old_ids)
-    if (!is.na(i)) out$strips[[length(out$strips)]]$exposure <- old[[i]]$exposure
-  }
-  for (l in Filter(function(l) length(l$y) > 0, ladders)) {
-    out <- do.call(add_ladder, c(
-      list(out, l$image, x = l$x, y = l$y),
-      if (!is.null(l$ladder)) list(ladder = l$ladder),
-      list(sizes = ladder_sizes(l)), l$args
-    ))
-  }
-  out
 }
 
 # A strip as add_strip() would build it, for drawing in the gadget. Strips
@@ -306,28 +259,12 @@ gadget_strips <- function(gel, strips) {
   out
 }
 
-# A name for a new strip of a geometry folder: the image name, then
+# A name for a new strip: the image name, then
 # "RFP 2", "RFP 3", ...
 unique_name <- function(strips, image) {
   used <- vapply(strips, function(s) s$name %||% s$image, character(1))
   if (!image %in% used) {
     return(image)
-  }
-  k <- 2
-  while (paste(image, k) %in% used) k <- k + 1
-  paste(image, k)
-}
-
-unique_label <- function(strips, image) {
-  used <- vapply(strips, function(s) {
-    if ("label" %in% names(s$args)) {
-      if (is.na(s$args$label)) s$image else s$args$label
-    } else {
-      s$image
-    }
-  }, character(1))
-  if (!image %in% used) {
-    return(NULL)
   }
   k <- 2
   while (paste(image, k) %in% used) k <- k + 1
@@ -408,7 +345,7 @@ gadget_overlay <- function(gel, state, image_name, sel, pending, span) {
     }
     g <- strip_geometry(gel, built[[i]], image)
     if (is.null(g)) next
-    if (is.na(g$label)) g$label <- s$name %||% s$image
+    g$label <- if (all(is.na(g$label))) s$name %||% s$image else paste(g$label[!is.na(g$label)], collapse = ", ")
     strips[[length(strips) + 1]] <- c(g, list(
       id = i,
       from = c(s$from[1] * W, s$from[2] * H), to = c(s$to[1] * W, s$to[2] * H),
@@ -435,10 +372,50 @@ gadget_overlay <- function(gel, state, image_name, sel, pending, span) {
       )
     }
   }
+  # band marks of this image, with the label each gets, if a strip's labels
+  # match its marks
+  bands <- list()
+  for (k in seq_along(state$bands)) {
+    b <- state$bands[[k]]
+    if (!identical(b$image, image_name)) next
+    texts <- band_texts(gel, built, state$strips, b)
+    for (j in seq_along(b$y)) {
+      bands[[length(bands) + 1]] <- list(
+        id = k, j = j, x = b$x[j] * W, y = b$y[j] * H, label = texts[j],
+        sel = !is.null(sel) && sel$type == "band" && sel$i == k && sel$j == j
+      )
+    }
+  }
   list(
-    w = W, h = H, strips = strips, ghosts = ghosts, template = template, marks = marks,
+    w = W, h = H, strips = strips, ghosts = ghosts, template = template, marks = marks, bands = bands,
     pending = if (!is.null(pending)) c(pending[1] * W, pending[2] * H)
   )
+}
+
+# What the gadget writes next to each band mark of b: the strip's label for
+# that band when the strip's labels match its marks, else the band's number
+# within the strip, top to bottom ("" outside every strip).
+band_texts <- function(gel, built, strips, b) {
+  out <- rep("", length(b$y))
+  for (i in seq_along(built)) {
+    st <- built[[i]]
+    if (!identical(st$image, b$image)) next
+    image <- gel$images[gel$images$name == st$image, ]
+    fr <- strip_frame(st, image)
+    p <- image_to_frame(fr, b$x * image$width, b$y * image$height)
+    pos <- (p$v + fr$above) / (fr$above + fr$below)
+    inside <- which(pos >= 0 & pos <= 1 & p$u >= min(fr$edges) & p$u <= max(fr$edges))
+    if (length(inside) == 0) next
+    inside <- inside[order(pos[inside])]
+    lab <- strips[[i]]$args$label
+    txt <- if (length(lab) == length(inside) && length(lab) > 1 || (length(lab) == 1 && length(inside) == 1 && !is.na(lab))) {
+      ifelse(is.na(lab), "-", lab)
+    } else {
+      as.character(seq_along(inside))
+    }
+    out[inside] <- txt
+  }
+  out
 }
 
 # A strip's box relative to its line: all lane borders (`edges`) as
@@ -521,7 +498,7 @@ gadget_ui <- function(gel, image) {
   img <- gel$images[gel$images$name == image, ]
   ladders <- vapply(ladder_catalog, `[[`, character(1), "name")
   miniUI::miniPage(
-    miniUI::gadgetTitleBar("Draw strips and mark ladders"),
+    miniUI::gadgetTitleBar("Draw strips, mark ladders and bands"),
     miniUI::miniContentPanel(
       shiny::fillRow(
         flex = c(NA, 1),
@@ -534,7 +511,7 @@ gadget_ui <- function(gel, image) {
           shiny::div(class = "tg-images", shiny::radioButtons(
             "image", NULL, membrane_images(gel, image), selected = image, inline = TRUE
           )),
-          shiny::radioButtons("tool", "Tool", c("Line" = "line", "Ladder" = "ladder"), inline = TRUE),
+          shiny::radioButtons("tool", "Tool", c("Line" = "line", "Ladder" = "ladder", "Bands" = "bands"), inline = TRUE),
           # display range of the image shown, for the gadget only
           shiny::div(
             class = "tg-range",
@@ -574,7 +551,7 @@ gadget_ui <- function(gel, image) {
 gadget_js <- r"---(
 (function() {
   var ns = 'http://www.w3.org/2000/svg';
-  var red = '#D7263D', blue = '#1B6CA8';
+  var red = '#D7263D', blue = '#1B6CA8', green = '#1E8A4C';
   // ov: what R sent; press: the current mouse press; live: what the mouse
   // moves right now ({kind, id, end, j, x, y}, in image pixels).
   var ov = null, press = null, live = null, grabbed = null;
@@ -741,6 +718,24 @@ gadget_js <- r"---(
                                   'stroke-linejoin': 'round' });
       txt.textContent = m.label;
     });
+
+    // band marks: an arrow pointing left at the band, and the label it gets
+    arr(ov.bands).forEach(function(m) {
+      var x = m.x, y = m.y;
+      if (live && live.kind === 'band' && live.id === m.id && live.j === m.j) { x = live.x; y = live.y; }
+      var c = P(x, y);
+      [['white', 5], [green, 2]].forEach(function(st) {
+        line([c[0], c[1]], [c[0] + 18, c[1]], { stroke: st[0], 'stroke-width': st[1] });
+      });
+      el(svg, 'polygon', { points: [c[0], c[1], c[0] + 8, c[1] - 5, c[0] + 8, c[1] + 5].join(','),
+                           fill: green, stroke: 'white', 'stroke-width': 1 });
+      if (m.sel) el(svg, 'circle', { cx: c[0], cy: c[1], r: 12, fill: 'none', stroke: green, 'stroke-width': 2 });
+      var txt = el(svg, 'text', { x: c[0] + 22, y: c[1], fill: green, 'font-size': 13, 'font-weight': 'bold',
+                                  'font-family': 'sans-serif', 'dominant-baseline': 'central',
+                                  stroke: 'white', 'stroke-width': 3, 'paint-order': 'stroke',
+                                  'stroke-linejoin': 'round' });
+      txt.textContent = m.label;
+    });
   }
 
   $(document).on('shiny:connected', function() {
@@ -825,7 +820,7 @@ gadget_server <- function(gel) {
   function(input, output, session) {
     init <- gadget_state(gel)
     state <- shiny::reactiveValues(
-      strips = init$strips, ladders = init$ladders, sel = NULL, pending = NULL,
+      strips = init$strips, ladders = init$ladders, bands = init$bands, sel = NULL, pending = NULL,
       # the point grabbed with the current mouse press
       press = NULL
     )
@@ -918,7 +913,7 @@ gadget_server <- function(gel) {
 
     send_overlay <- function() {
       session$sendCustomMessage("tidygels_overlay", gadget_overlay(
-        gel, list(strips = state$strips, ladders = state$ladders), input$image,
+        gel, list(strips = state$strips, ladders = state$ladders, bands = state$bands), input$image,
         state$sel, state$pending, NULL
       ))
     }
@@ -940,8 +935,12 @@ gadget_server <- function(gel) {
         } else {
           "Mark selected: arrow keys nudge it, S skips a band, Shift+S undoes, Backspace deletes it."
         }
+      } else if (!is.null(sel) && sel$type == "band") {
+        "Band mark selected: arrow keys nudge it, Backspace deletes it."
       } else if (identical(input$tool, "ladder")) {
         "Click the ladder bands from top to bottom. Click a mark to select it."
+      } else if (identical(input$tool, "bands")) {
+        "Click on each band that gets a label. Labels come from add_strip(label = ), top to bottom."
       } else {
         "Click or drag from the outer edge of the first band to the last. Drag line ends and lane dividers to fit."
       }
@@ -959,13 +958,7 @@ gadget_server <- function(gel) {
       state$pending <- NULL
       if (sqrt(((q[1] - p[1]) * im$width)^2 + ((q[2] - p[2]) * im$height)^2) < 1) return()
       args <- list()
-      if (is.null(gel$geometry)) {
-        name <- input$image
-        label <- unique_label(state$strips, input$image)
-        if (!is.null(label)) args$label <- label
-      } else {
-        name <- unique_name(state$strips, input$image)
-      }
+      name <- unique_name(state$strips, input$image)
       state$strips <- c(state$strips, list(list(
         name = name, image = input$image, from = q, to = p, args = args, in_code = FALSE, fixed = character()
       )))
@@ -1001,6 +994,12 @@ gadget_server <- function(gel) {
         ladders[[pr$i]]$y[pr$j] <- p[2]
         ladders[[pr$i]] <- check_gadget_ladder(sort_ladder(ladders[[pr$i]]))
         state$ladders <- ladders
+      } else if (pr$type == "band") {
+        bands <- state$bands
+        bands[[pr$i]]$x[pr$j] <- p[1]
+        bands[[pr$i]]$y[pr$j] <- p[2]
+        bands[[pr$i]] <- sort_bands(bands[[pr$i]])
+        state$bands <- bands
       } else if (pr$type == "new" && !is.null(state$pending)) {
         add_line(p)
       }
@@ -1052,6 +1051,27 @@ gadget_server <- function(gel) {
         } else {
           add_line(p)
         }
+      } else if (input$tool == "bands") {
+        bands <- state$bands
+        k <- which(vapply(bands, function(b) identical(b$image, input$image), logical(1)))[1]
+        if (!is.na(k)) {
+          b <- bands[[k]]
+          for (j in seq_along(b$y)) {
+            if (dist(c(b$x[j], b$y[j])) < near) {
+              state$sel <- list(type = "band", i = k, j = j)
+              grab(list(type = "band", i = k, j = j))
+              return()
+            }
+          }
+        } else {
+          bands <- c(bands, list(list(image = input$image, x = numeric(), y = numeric())))
+          k <- length(bands)
+        }
+        bands[[k]]$x <- c(bands[[k]]$x, p[1])
+        bands[[k]]$y <- c(bands[[k]]$y, p[2])
+        bands[[k]] <- sort_bands(bands[[k]])
+        state$bands <- bands
+        state$sel <- NULL
       } else {
         k <- ladder_index()
         ladders <- state$ladders
@@ -1107,6 +1127,11 @@ gadget_server <- function(gel) {
       } else if (key %in% c("Backspace", "Delete") && !is.null(sel)) {
         if (sel$type == "strip") {
           state$strips <- state$strips[-sel$i]
+        } else if (sel$type == "band") {
+          bands <- state$bands
+          bands[[sel$i]]$x <- bands[[sel$i]]$x[-sel$j]
+          bands[[sel$i]]$y <- bands[[sel$i]]$y[-sel$j]
+          state$bands <- bands
         } else {
           change_mark(function(l, j) {
             l$x <- l$x[-j]
@@ -1124,6 +1149,15 @@ gadget_server <- function(gel) {
           strips <- state$strips
           strips[[sel$i]][[sel$end]] <- pmin(pmax(strips[[sel$i]][[sel$end]] + d, 0), 1)
           state$strips <- strips
+        } else if (sel$type == "band") {
+          bands <- state$bands
+          b <- bands[[sel$i]]
+          b$x[sel$j] <- min(max(b$x[sel$j] + d[1], 0), 1)
+          b$y[sel$j] <- min(max(b$y[sel$j] + d[2], 0), 1)
+          j <- match(sel$j, order(b$y))
+          bands[[sel$i]] <- sort_bands(b)
+          state$bands <- bands
+          state$sel$j <- j
         } else {
           ladders <- state$ladders
           l <- ladders[[sel$i]]
@@ -1171,10 +1205,17 @@ gadget_server <- function(gel) {
     }, ignoreInit = TRUE)
 
     shiny::observeEvent(input$done, {
-      shiny::stopApp(list(strips = state$strips, ladders = state$ladders))
+      shiny::stopApp(list(strips = state$strips, ladders = state$ladders, bands = state$bands))
     })
     shiny::observeEvent(input$cancel, shiny::stopApp(NULL))
   }
+}
+
+sort_bands <- function(b) {
+  o <- order(b$y)
+  b$x <- b$x[o]
+  b$y <- b$y[o]
+  b
 }
 
 # Marks past the last band of the ladder get no size; tell the user.

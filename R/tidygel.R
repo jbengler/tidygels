@@ -2,7 +2,7 @@
 #'
 #' A gel is one column of strips that share one set of lanes. Strips are cut
 #' out of the images with [add_strip()], lanes are labelled with
-#' [label_lanes()], size markers come from [add_ladder()], and the gel is
+#' [label_lanes()], size markers come from [place_ladder()], and the gel is
 #' drawn when it is printed, saved with [save_gel()] or placed in a
 #' 'tidylayouts' layout.
 #'
@@ -15,11 +15,6 @@
 #' @param n_lanes Number of lanes on the membranes, counting all lanes the
 #'   strips run across, including ladder lanes and lanes to be left out of
 #'   the figure with [remove_lanes()].
-#' @param geometry Path of a geometry folder, which holds where the strips
-#'   and ladder marks are on the images (see [geometry_format]). Without it,
-#'   the points are given in the code. The folder doesn't need to exist yet:
-#'   [draw_strips()] writes it.
-#'
 #' @returns A `tidygel` object.
 #' @examples
 #' \dontrun{
@@ -28,12 +23,13 @@
 #' tidygel(images, n_lanes = 5) |>
 #'   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
 #'
-#' # points from a geometry folder written by draw_strips()
-#' tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+#' # lines from a placement written by draw_strips()
+#' tidygel(images, n_lanes = 5) |>
+#'   load_placement("fig1") |>
 #'   add_strip("pStat1")
 #' }
 #' @export
-tidygel <- function(images, n_lanes, geometry = NULL) {
+tidygel <- function(images, n_lanes) {
   images <- check_images(images)
   if (missing(n_lanes)) {
     cli::cli_abort("{.arg n_lanes} is missing: how many lanes do the membranes have?")
@@ -43,9 +39,6 @@ tidygel <- function(images, n_lanes, geometry = NULL) {
     cli::cli_abort("{.arg n_lanes} must be a single positive whole number.")
   }
   n_lanes <- as.integer(n_lanes)
-  if (!is.null(geometry) && (!rlang::is_string(geometry) || is.na(geometry))) {
-    cli::cli_abort("{.arg geometry} must be the path of a folder.")
-  }
   gel <- structure(
     list(
       images = images,
@@ -55,18 +48,18 @@ tidygel <- function(images, n_lanes, geometry = NULL) {
       flipped = FALSE,
       strips = list(),
       ladders = list(),
+      bands = list(),
       ladder_show = NULL,
-      geometry = NULL,
+      # where strips are placed (place_strip()), and the placement loaded
+      placed = list(),
+      placement = NULL,
+      # every verb's call (see gel_recipe())
+      recipe = list(),
       style = list(lane_width = NULL, gap = NULL, fontsize = NULL, lane_angle = NULL)
     ),
     class = "tidygel"
   )
-  if (!is.null(geometry)) {
-    geo <- check_geometry(read_geometry(geometry), images, n_lanes, geometry)
-    gel$geometry <- list(path = geometry, data = geo)
-    gel <- geometry_ladders(gel, geo$marks, geometry)
-  }
-  gel
+  record_call(gel, "tidygel", match.call(), environment(), drop = "images")
 }
 
 #' Label the lanes
@@ -97,6 +90,7 @@ tidygel <- function(images, n_lanes, geometry = NULL) {
 #' @export
 label_lanes <- function(gel, labels) {
   check_tidygel(gel)
+  gel <- record_call(gel, "label_lanes", match.call(), environment())
   labels <- check_lanes(labels)
   if (nrow(labels) != n_lanes(gel)) {
     cli::cli_abort(c(
@@ -133,6 +127,7 @@ label_lanes <- function(gel, labels) {
 #' @export
 remove_lanes <- function(gel, lanes) {
   check_tidygel(gel)
+  gel <- record_call(gel, "remove_lanes", match.call(), environment())
   n <- n_lanes(gel)
   if (!is.numeric(lanes) || length(lanes) == 0 || anyNA(lanes) || any(lanes != round(lanes)) ||
     any(lanes < 1) || any(lanes > n)) {
@@ -175,6 +170,7 @@ remove_lanes <- function(gel, lanes) {
 #' @export
 reorder_lanes <- function(gel, lanes) {
   check_tidygel(gel)
+  gel <- record_call(gel, "reorder_lanes", match.call(), environment())
   n <- n_lanes(gel)
   if (!is.numeric(lanes) || length(lanes) == 0 || anyNA(lanes) || any(lanes != round(lanes)) ||
     any(lanes < 1) || any(lanes > n)) {
@@ -234,6 +230,7 @@ reorder_lanes <- function(gel, lanes) {
 #' @export
 flip_gel <- function(gel, flip = TRUE) {
   check_tidygel(gel)
+  gel <- record_call(gel, "flip_gel", match.call(), environment())
   if (!rlang::is_bool(flip)) {
     cli::cli_abort("{.arg flip} must be {.code TRUE} or {.code FALSE}.")
   }

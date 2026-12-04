@@ -20,7 +20,7 @@ add_strip(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{strip}{Name of the strip: a strip of the geometry folder, or,
+\item{strip}{Name of the strip: a placed strip (see \code{\link[=place_strip]{place_strip()}}), or,
 with \code{from} and \code{to}, the name of the image to cut the strip from
 (column \code{name} of the images).}
 
@@ -28,7 +28,7 @@ with \code{from} and \code{to}, the name of the image to cut the strip from
 in relative coordinates of the image: \code{0} is the left or top edge, \code{1}
 the right or bottom edge. Band edges are easy to see, so click the outer
 edge of the first band and of the last band. By default from the
-geometry folder.}
+placement.}
 
 \item{height}{Height of the strip, in lanes, centred on the line.}
 
@@ -38,16 +38,21 @@ that are not centred in the region to show. Each defaults to half of
 
 \item{label}{Label on the right of the strip, usually the protein or
 antibody. Defaults to the strip's name; \code{NA} for none. Strips are
-referred to by their label (or name), so it must be unique in a gel.}
+referred to by their label (or name), so it must be unique in a gel.
+For several labels, each pointing at its band, give a vector from top
+to bottom and mark the bands with \code{\link[=draw_strips]{draw_strips()}} or \code{\link[=place_bands]{place_bands()}}: one
+label per marked band, \code{NA} for a band without one. The strip is then
+referred to by its name. A single label with one marked band points at
+it; without marks, it is centred.}
 
 \item{borders}{Dividers between the lanes the line runs across, as
 positions along the line: \code{0} is \code{from}, \code{1} is \code{to}. One less than the
-number of lanes in \code{span}, increasing. By default from the geometry
-folder, else the first strip's dividers, or equal lanes for the first
+number of lanes in \code{span}, increasing. By default from the
+placement, else the first strip's dividers, or equal lanes for the first
 strip.}
 
 \item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
-default from the geometry folder, else the line spans all lanes. Use it
+default from the placement, else the line spans all lanes. Use it
 when the outer lanes have no band to click on, for example ladder
 lanes: with \code{span = c(2, 14)}, the line runs from the outer edge of the
 band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
@@ -65,12 +70,12 @@ horizontal centre line and its width: the strip spans exactly the line.
 Use \code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse.
 }
 \details{
-The line comes from the code or from the gel's geometry folder (see
-\link{geometry_format}). With a geometry folder, \code{add_strip("RFP")} takes the
-line, \code{span} and \code{borders} of the strip called \code{"RFP"} from the folder;
-\code{\link[=draw_strips]{draw_strips()}} writes it. Without one, give \code{from} and \code{to};
-\code{\link[=draw_strips]{draw_strips()}} prints the matching calls. Points, \code{span} and \code{borders}
-given in the code win over the folder.
+The line usually comes from a placement: \code{\link[=draw_strips]{draw_strips()}} writes
+\code{\link[=place_strip]{place_strip()}} calls into a placement function, \code{\link[=load_placement]{load_placement()}}
+applies it, and \code{add_strip("RFP")} takes the line, \code{span} and \code{borders}
+of the strip placed as \code{"RFP"}. Points, \code{span} and \code{borders} given in
+\code{add_strip()} win over the placement; with \code{from} and \code{to}, a strip needs
+no placement at all.
 
 Lanes are rarely equally wide. Dividers between the lanes are placed
 along the line: by default, the first strip divides its line into equal
@@ -91,8 +96,9 @@ an average lane is wide, whatever the resolution of the image.
 }
 \examples{
 \dontrun{
-# lines from the geometry folder
-tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+# lines from a placement
+tidygel(images, n_lanes = 5) |>
+  load_placement("fig1") |>
   add_strip("pStat1", height = 2) |>
   add_strip("Vinculin", above = 1, below = 0.5)
 

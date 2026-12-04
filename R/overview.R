@@ -2,7 +2,7 @@
 #'
 #' `preview_strips()` draws each image that strips or ladders were taken from,
 #' with the lines, the lane borders, the crop boxes and the ladder marks, to
-#' check the numbers in [add_strip()] and [add_ladder()]. Each image shows
+#' check the numbers in [add_strip()] and [place_ladder()]. Each image shows
 #' the ladder marks of its whole membrane; marks made on another image of
 #' the membrane are lighter.
 #'
