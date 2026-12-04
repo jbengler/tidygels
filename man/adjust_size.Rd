@@ -17,8 +17,8 @@ adjust_size(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{width}{Width of the strips (all lanes shown, together). Sets the
-lane width to fit.}
+\item{width}{Width of the strips (all lanes shown, together, with the
+white gaps at splices). Sets the lane width to fit.}
 
 \item{height}{Not supported for gels: their height follows from the
 strips. Must be \code{NULL}.}

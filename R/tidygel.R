@@ -15,6 +15,10 @@
 #' @param n_lanes Number of lanes on the membranes, counting all lanes the
 #'   strips run across, including ladder lanes and lanes to be left out of
 #'   the figure with [remove_lanes()].
+#' @param geometry Path of a geometry folder, which holds where the strips
+#'   and ladder marks are on the images (see [geometry_format]). Without it,
+#'   the points are given in the code. The folder doesn't need to exist yet:
+#'   [draw_strips()] writes it.
 #'
 #' @returns A `tidygel` object.
 #' @examples
@@ -23,9 +27,13 @@
 #'
 #' tidygel(images, n_lanes = 5) |>
 #'   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
+#'
+#' # points from a geometry folder written by draw_strips()
+#' tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+#'   add_strip("pStat1")
 #' }
 #' @export
-tidygel <- function(images, n_lanes) {
+tidygel <- function(images, n_lanes, geometry = NULL) {
   images <- check_images(images)
   if (missing(n_lanes)) {
     cli::cli_abort("{.arg n_lanes} is missing: how many lanes do the membranes have?")
@@ -35,7 +43,10 @@ tidygel <- function(images, n_lanes) {
     cli::cli_abort("{.arg n_lanes} must be a single positive whole number.")
   }
   n_lanes <- as.integer(n_lanes)
-  structure(
+  if (!is.null(geometry) && (!rlang::is_string(geometry) || is.na(geometry))) {
+    cli::cli_abort("{.arg geometry} must be the path of a folder.")
+  }
+  gel <- structure(
     list(
       images = images,
       lanes = tibble::tibble(lane = rep("", n_lanes)),
@@ -43,10 +54,18 @@ tidygel <- function(images, n_lanes) {
       order = NULL,
       strips = list(),
       ladders = list(),
+      ladder_show = NULL,
+      geometry = NULL,
       style = list(lane_width = NULL, gap = NULL, fontsize = NULL, lane_angle = NULL)
     ),
     class = "tidygel"
   )
+  if (!is.null(geometry)) {
+    geo <- check_geometry(read_geometry(geometry), images, n_lanes, geometry)
+    gel$geometry <- list(path = geometry, data = geo)
+    gel <- geometry_ladders(gel, geo$marks, geometry)
+  }
+  gel
 }
 
 #' Label the lanes
@@ -93,8 +112,10 @@ label_lanes <- function(gel, labels) {
 #'
 #' Leaves lanes out of all strips (to show them in another order, see
 #' [reorder_lanes()]). Where lanes are left out between other
-#' lanes, the strips are spliced: a black line marks the place, as journals
-#' ask for. Lanes at the left or right end are just cut off. The lanes keep
+#' lanes, the strips are spliced: they are split into panels with a white
+#' gap between them, as facets in ggplot2, which marks the place as
+#' journals ask for (set the gap's width with
+#' `tidygels_options(splice_gap = )`). Lanes at the left or right end are just cut off. The lanes keep
 #' their numbers: label all lanes with [label_lanes()] and use the lane
 #' numbers of the membrane here. The source data figure
 #' ([save_source_data()]) marks removed lanes with a cross.
@@ -132,8 +153,8 @@ remove_lanes <- function(gel, lanes) {
 #' lanes with the same group label are joined in the new order.
 #'
 #' Wherever lanes that are not neighbours on the membrane come next to each
-#' other, the strips are spliced: a black line marks the place, as journals
-#' ask for, and it can't be turned off. State the rearrangement in the figure
+#' other, the strips are spliced: they are split into panels with a white
+#' gap between them, which marks the place as journals ask for. State the rearrangement in the figure
 #' legend. The source data figure ([save_source_data()]) numbers the lanes
 #' of every crop box by their position in the figure, so each lane can be
 #' traced back to the original image.

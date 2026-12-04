@@ -3,12 +3,12 @@ test_that("gadget code keeps the user's arguments", {
   gel <- tidygel(images, 5) |>
     add_strip("blot", from = c(0.1, 0.5), to = c(0.9, 0.5), above = 0.3, label = "Actin") |>
     add_ladder("blot", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained",
-               sizes = c(100, 55), show = 55)
+               sizes = c(100, 55))
   st <- tidygels:::gadget_state(gel)
   st$strips[[1]]$to <- c(0.85, 0.52)
   code <- tidygels:::gadget_code(st$strips, st$ladders)
   expect_equal(code[1], '  add_strip("blot", from = c(0.1, 0.5), to = c(0.85, 0.52), above = 0.3, label = "Actin") |>')
-  expect_match(code[2], 'sizes = c(100, 55), show = 55)', fixed = TRUE)
+  expect_match(code[2], 'sizes = c(100, 55))', fixed = TRUE)
   # skipped bands survive the round trip
   expect_equal(st$ladders[[1]]$skip, c(0, 1))
   gel2 <- tidygels:::gadget_gel(gel, st$strips, st$ladders)

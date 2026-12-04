@@ -130,7 +130,13 @@ code.
   by default, with an optional offset. Arrows for several bands can come
   later.
 - Lanes left out with `remove_lanes()` give **splice lines
-  automatically**, the same in every strip.
+  automatically**, the same in every strip. A splice splits the
+  strip into panels, each framed, with a white gap between them, as facets
+  in ggplot2 (`tidygels_options(splice_gap = )`, 1 mm by default; `0` lets
+  the frames touch, a single line; without borders and gap a black line
+  marks it) (decided 2026-12-04). The gap
+  shifts the lane headers and group lines with it; `adjust_size(width = )`
+  includes the gaps.
 
 Relative coordinates make HighR and Standard exports of the same field of
 view interchangeable (WB4: RFP signal and white light).
@@ -363,6 +369,65 @@ and prints code. Working name to be decided (see open questions).
   flip while dragging. Display only for now; printing an
   `adjust_exposure()` call from it is possible later. Gamma and local
   contrast are left out.
+
+## Geometry file (implemented, 2026-12-04)
+
+Pasting the gadget's code into the script is the weak spot of the workflow.
+Measurements (where was clicked) and decisions (what the figure shows) are
+split: measurements go to a plain-text geometry folder that the gadget
+writes and the script names; decisions stay in code. Same idea as
+tidycyto's workspaces (gates as CSV tables, decisions in code); no `.rds`
+state.
+
+- **Folder** `fig2b_geometry/`, one per gel, three CSV tables, specified on
+  one help page (`?geometry_format`). Coordinates with 5 decimals, `NA` for
+  missing.
+- **`strips.csv`**, one row per line: `strip` (the name the code uses,
+  unique; default the image name, then "RFP 2"), `image`, `file` and
+  `channel` (only to check that the image name still points to the same
+  file: a warning otherwise), `from_x`, `from_y`, `to_x`, `to_y` (relative
+  to the image), `span_first`, `span_last` (`NA` = first and last lane).
+- **`dividers.csv`**, one row per lane divider set: `strip`, `divider`
+  (from 1, inside the span), `position` (0 at `from`, 1 at `to`). A strip
+  without rows takes over the first strip's dividers.
+- **`marks.csv`**, one row per ladder mark: `image`, `x`, `y`, `size` (`NA`
+  = marked, not labelled), `ladder` (catalogue name or `NA`), `unit`. Pooled
+  per membrane as now; no ladder table.
+- **In code**: images, names and membranes; `n_lanes`, `label_lanes()`,
+  `remove_lanes()`, `reorder_lanes()`; which strips appear and in which order
+  (`add_strip("RFP")`); `height`, `above`, `below`, `label`; exposure; size;
+  which ladder sizes are shown, with a new verb `adjust_ladder(show = )`
+  (decided 2026-12-04; `show` leaves `add_ladder()`).
+- **Script**: `tidygel(images, n_lanes = 13, geometry = "fig2b_geometry")`.
+  `add_strip("RFP")` takes its line from the file; `from` / `to` given in
+  code still work and win. `draw_strips(gel)` writes the folder on Done
+  only (nothing on Cancel).
+- **Checks**: a strip named in code but not in the file is an error; a
+  strip in the file that the code doesn't use gets a message with the
+  `add_strip()` line to add; file/channel mismatch warns; divider count must
+  fit `n_lanes` and the span.
+- **Left open**: `above` / `below` move to `strips.csv` only if the gadget
+  gets box handles; marks shared across gels of the same images (one folder
+  per gel for now).
+- **Implementation notes** (`R/geometry.R`):
+  - `add_strip()`'s first argument is now `strip`, the strip's name: a
+    strip of the folder, or (with `from` / `to`) an image. A strip keeps
+    `name` apart from `label`; `label` defaults to the name.
+  - Without a geometry folder nothing changes: the gadget prints the calls
+    as before.
+  - The gadget also shows the folder's strips that the code doesn't add, so
+    they can be edited. Done writes all strips, prints the `add_strip()`
+    lines for strips the script doesn't add yet, warns for strips whose
+    points / `span` / `borders` are in the code (they win), and for strips
+    deleted in the gadget that the script still adds.
+  - Unused strips get a message whenever the gel is drawn (`gel_gtable()`).
+  - Strips and marks of images that are not in the gel are dropped with a
+    warning at `tidygel()` (an image may have been left out on purpose);
+    everything else that doesn't fit is an error.
+  - `adjust_ladder(show = )` applies to the whole gel (`gel$ladder_show`);
+    a membrane only shows the sizes it has anyway.
+  - Marks of the folder become one ladder per image; `add_ladder()` in code
+    replaces the folder's marks of that image.
 
 ## Open questions
 

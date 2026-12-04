@@ -26,8 +26,9 @@ bands, and tidygels takes care of the rest:
 - **consistent layout**: exact lane widths in mm, lane headers aligned
   with the lanes, protein labels and size markers;
 - **journal rules**: linear contrast only, applied to whole strips;
-  splice lines wherever lanes are left out; a warning for saturated
-  pixels; the uncropped source images with the crop boxes marked;
+  strips split into panels wherever lanes are left out; a warning for
+  saturated pixels; the uncropped source images with the crop boxes
+  marked;
 - **re-running instead of redoing**: a different exposure, lane order or
   strip height is a change of one number in your script.
 
@@ -48,13 +49,14 @@ gadget needs the shiny and miniUI packages.
 
 1.  Read the images with `read_blots()`, give them names and say which
     show the same membrane.
-2.  Start a gel with `tidygel()` and the number of lanes, and label them
-    with `label_lanes()`.
+2.  Start a gel with `tidygel()`, the number of lanes and a geometry
+    folder, and label the lanes with `label_lanes()`.
 3.  Draw the strips, fit the lane dividers and mark the ladders with the
-    mouse in `draw_strips()`. It prints the code; paste it into your
-    script.
-4.  Adjust heights, labels and exposure in the code, and check the
-    result with `preview_strips()` and by printing the gel.
+    mouse in `draw_strips()`. It saves where you clicked in the geometry
+    folder.
+4.  Add the strips by name with `add_strip()`, adjust heights, labels
+    and exposure in the code, and check the result with
+    `preview_strips()` and by printing the gel.
 5.  Save the gel with `save_gel()`, or place it in a tidylayouts figure,
     and save the source data with `save_source_data()`.
 
@@ -122,12 +124,16 @@ This gel has 13 lanes: six samples, a ladder and six more samples. (The
 membrane has one more ladder lane on the left, which the lines below
 leave out.)
 
+Where the strips and the ladder marks are on the images is kept in a
+geometry folder, a few small CSV tables that `draw_strips()` writes. The
+script names the folder; it doesn’t need to exist yet.
+
 ``` r
 lanes <- data.frame(
   group  = c(rep("group A", 6), NA, rep("group B", 6)),
   sample = c(1:6, NA, 1:6)
 )
-gel <- tidygel(images, n_lanes = 13) |>
+gel <- tidygel(images, n_lanes = 13, geometry = "demo_images/WB4_geometry") |>
   label_lanes(lanes)
 ```
 
@@ -162,22 +168,41 @@ buttons below it. There are two tools:
   “Auto” is a quick start. Each image keeps its own range. It only
   changes the display in the gadget and never reaches the figure.
 
-When you click **Done**, the gadget prints the code, for example:
+When you click **Done**, the gadget writes the lines, the lane dividers
+and the ladder marks to the geometry folder, and lists the strips to add
+to the script:
 
 ``` r
-  add_strip("RFP", from = c(0.1826, 0.6687), to = c(0.7821, 0.6016),
-            borders = c(0.0791, 0.1581, 0.2372, 0.3162, 0.3953, 0.4743, 0.5257,
-                        0.6047, 0.6838, 0.7628, 0.8419, 0.9209)) |>
-  add_strip("Vinculin", from = c(0.2415, 0.6882), to = c(0.828, 0.6776)) |>
-  add_ladder("pStat1", x = c(0.162, 0.162), y = c(0.474, 0.562),
-             ladder = "Precision Plus Protein", sizes = c(75, 50))
+#> ✔ Wrote 4 strips and 2 ladder marks to demo_images/WB4_geometry.
+#> Add these strips to the script:
+  add_strip("RFP") |>
+  add_strip("Vinculin") |>
+  add_strip("pStat1") |>
+  add_strip("Stat1")
 ```
 
-Paste it into your script after `tidygel()`. The script is the only
-record of the figure. To correct the lines later, call `draw_strips()`
-on the finished gel: it shows the existing lines and marks, and prints
-the calls again with the new points, keeping all arguments you added
-yourself.
+Each strip is named after its image; a second strip from the same image
+becomes “RFP 2”. The folder holds measurements only, one row per line,
+divider or mark, readable and editable by hand (see `?geometry_format`):
+
+``` r
+read.csv("demo_images/WB4_geometry/strips.csv")[c("strip", "from_x", "from_y", "to_x", "to_y")]
+#>      strip from_x from_y   to_x   to_y
+#> 1      RFP 0.1802 0.6714 0.7845 0.6069
+#> 2 Vinculin 0.2403 0.6917 0.8316 0.6855
+#> 3   pStat1 0.1837 0.5115 0.7750 0.5018
+#> 4    Stat1 0.1249 0.5954 0.7244 0.5901
+```
+
+Everything the figure shows stays in the script: which strips and in
+which order, heights, labels, lanes, exposure. To correct the lines
+later, call `draw_strips()` on the finished gel: it shows the existing
+lines and marks, and writes the folder again. Cancel writes nothing.
+
+Without a geometry folder, the gadget prints the full calls instead,
+with the points
+(`add_strip("RFP", from = c(0.1802, 0.6714), to = ...)`), to paste into
+the script. Points given in the code also win over the folder.
 
 ### 4. Adjust and check
 
@@ -198,11 +223,11 @@ Click the outer edges of bands, not of empty lanes. Here the first lane
 of the membrane is a ladder lane without a band in most strips, so the
 gel starts at the first sample, and the lines run from the band in the
 first sample lane to the band in the last. To keep such a lane, count it
-in `n_lanes` and add to the printed call which lanes the line runs
-between, with `span`, for example `span = c(2, 14)`: lane 1 is then
-added on the left, as wide as an average lane. A line drawn from right
-to left rotates the strip by 180 degrees, for a membrane that was
-scanned upside down.
+in `n_lanes` and say which lanes the line runs between with `span`, for
+example `add_strip("RFP", span = c(2, 14))`: lane 1 is then added on the
+left, as wide as an average lane, and the span is saved in the geometry
+folder the next time you draw. A line drawn from right to left rotates
+the strip by 180 degrees, for a membrane that was scanned upside down.
 
 The height is given in lanes: `height = 2` makes a strip twice as tall
 as an average lane is wide. Use `above` and `below` when the bands are
@@ -211,20 +236,16 @@ its image name on the right; change it with `label`. A thin black line
 frames each strip; turn it off with `tidygels_options(border = FALSE)`.
 
 The ladder marks were clicked on the pStat1 image, where the prestained
-marker is visible. They appear on every strip cut from that image. (The
-sizes are for illustration.)
+marker is visible. They come from the geometry folder and appear on
+every strip cut from that image. (The sizes are for illustration.)
 
 ``` r
-gel <- tidygel(images, n_lanes = 13) |>
+gel <- tidygel(images, n_lanes = 13, geometry = "demo_images/WB4_geometry") |>
   label_lanes(lanes) |>
-  add_strip("RFP", from = c(0.1802, 0.6714), to = c(0.7845, 0.6069),
-            borders = c(0.0791, 0.1581, 0.2372, 0.3162, 0.3953, 0.4743, 0.5257,
-                        0.6047, 0.6838, 0.7628, 0.8419, 0.9209)) |>
-  add_strip("Vinculin", height = 0.7, from = c(0.2403, 0.6917), to = c(0.8316, 0.6855)) |>
-  add_strip("pStat1", height = 1.6, from = c(0.1837, 0.5115), to = c(0.775, 0.5018)) |>
-  add_strip("Stat1", from = c(0.1249, 0.5954), to = c(0.7244, 0.5901)) |>
-  add_ladder("pStat1", x = c(0.162, 0.162), y = c(0.474, 0.562),
-             ladder = "Precision Plus Protein", sizes = c(75, 50))
+  add_strip("RFP") |>
+  add_strip("Vinculin", height = 0.7) |>
+  add_strip("pStat1", height = 1.6) |>
+  add_strip("Stat1")
 
 gel
 #> Warning: Strips with saturated pixels (at the end of the file's range):
@@ -282,37 +303,38 @@ gel |>
 <img src="man/figures/README-size.png" alt="" width="402" />
 
 **Removing lanes.** `remove_lanes()` leaves lanes out of all strips.
-Where lanes are left out between others, a splice line marks the place;
-the source data figure marks them with a cross. Lanes keep their numbers
-and labels.
+Where lanes are left out between others, the strips are split into
+panels with a white gap between them, as facets in ggplot2 (set the gap
+with `tidygels_options(splice_gap = )`); the source data figure marks
+them with a cross. Lanes keep their numbers and labels.
 
 ``` r
 # samples 5 and 6 of group A are left out
 gel |> remove_lanes(5:6)
 ```
 
-<img src="man/figures/README-splice.png" alt="" width="452" />
+<img src="man/figures/README-splice.png" alt="" width="460" />
 
 ``` r
 # middle ladder left out
 gel |> remove_lanes(7)
 ```
 
-<img src="man/figures/README-splice2.png" alt="" width="494" />
+<img src="man/figures/README-splice2.png" alt="" width="501" />
 
 **Reordering lanes.** `reorder_lanes()` shows the lanes in another
 order, given by their numbers on the membrane, for example to group
 samples that were loaded alternately. Wherever lanes that are not
-neighbours on the membrane meet, a splice line marks the place, and the
-source data numbers every lane of a crop box by its position in the
-figure. State the rearrangement in the figure legend.
+neighbours on the membrane meet, the strips are split into panels there,
+and the source data numbers every lane of a crop box by its position in
+the figure. State the rearrangement in the figure legend.
 
 ``` r
 # group B first
 gel |> reorder_lanes(c(8:13, 7, 1:6))
 ```
 
-<img src="man/figures/README-reorder.png" alt="" width="514" />
+<img src="man/figures/README-reorder.png" alt="" width="529" />
 
 ### 5. Save
 
@@ -342,18 +364,25 @@ new_row(gel, dummy(name = "plot", color = "#0072B2")) |>
 
 ## Size markers
 
-`add_ladder()` marks the bands of a ladder on an image. The marks belong
-to the membrane: every strip cut from one of its images shows the marks
-that fall inside it. Mark each band where it is visible, with one call
-per image. A prestained ladder may show some bands in the red and others
+Ladder marks belong to the membrane: every strip cut from one of its
+images shows the marks that fall inside it. Mark each band where it is
+visible. A prestained ladder may show some bands in the red and others
 in the green channel of a fluorescent scan, and the marker of a
-chemiluminescence blot is often only visible in the white-light image
-(positions for illustration):
+chemiluminescence blot is often only visible in the white-light image.
+The gadget saves the marks in the geometry folder; without one, it
+prints an `add_ladder()` call per image (positions for illustration):
 
 ``` r
 gel |>
   add_ladder("RFP_white", x = c(0.17, 0.17), y = c(0.55, 0.71),
              ladder = "Precision Plus Protein", sizes = c(75, 50))
+```
+
+Journals usually prefer a few labelled sizes; choose them with
+`adjust_ladder()`:
+
+``` r
+gel |> adjust_ladder(show = c(75, 50))
 ```
 
 Positions are relative, so the images may have different resolutions,

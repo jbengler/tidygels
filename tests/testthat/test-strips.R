@@ -99,9 +99,30 @@ test_that("removed lanes splice the strips", {
   expect_equal(as.vector(table(attr(px, "run"))), c(20, 40))
   expect_equal(unique(attr(px, "lane")), c(2, 4, 5))
   gt <- suppressWarnings(tidygels:::gel_gtable(gel))
-  expect_equal(as.numeric(gt$widths)[2], 3 * 4)
+  # three lanes of 4 mm and a white gap of 1 mm at the splice
+  expect_equal(as.numeric(gt$widths)[2], 3 * 4 + 1)
   panel <- gt$grobs[[which(gt$layout$name == "panel-1")]]
-  expect_length(Filter(function(g) inherits(g, "segments"), panel$children), 1)
+  # each run is framed as its own panel, with no line in the gap
+  expect_length(Filter(function(g) inherits(g, "segments"), panel$children), 0)
+  frames <- Filter(function(g) inherits(g, "rect"), panel$children)[[1]]
+  expect_equal(as.numeric(frames$x), c(0, 5 / 13))
+  expect_equal(as.numeric(frames$width), c(4, 8) / 13)
+  rasters <- Filter(function(g) inherits(g, "rastergrob"), panel$children)
+  expect_equal(unname(vapply(rasters, function(r) as.numeric(r$x), 1)), c(0, 5 / 13))
+  # no gap: the frames touch; without frames either, a line marks the splice
+  withr::local_options(tidygels.splice_gap = 0)
+  gt0 <- suppressWarnings(tidygels:::gel_gtable(gel))
+  expect_equal(as.numeric(gt0$widths)[2], 3 * 4)
+  withr::local_options(tidygels.border = FALSE)
+  gt0 <- suppressWarnings(tidygels:::gel_gtable(gel))
+  panel <- gt0$grobs[[which(gt0$layout$name == "panel-1")]]
+  splices <- Filter(function(g) inherits(g, "segments"), panel$children)
+  expect_equal(as.numeric(splices[[1]]$x0), 1 / 3)
+  withr::local_options(tidygels.border = TRUE)
+  # a width given includes the gap
+  withr::local_options(tidygels.splice_gap = 1)
+  gt1 <- suppressWarnings(tidygels:::gel_gtable(adjust_size(gel, width = 31)))
+  expect_equal(as.numeric(gt1$widths)[2], 31)
 })
 
 test_that("reordered lanes are spliced and keep their labels", {
@@ -119,8 +140,9 @@ test_that("reordered lanes are spliced and keep their labels", {
   expect_equal(px[, attr(px, "lane") == 4], tidygels:::strip_pixels(gel$strips[[1]], img, list(4L)), ignore_attr = TRUE)
   gt <- suppressWarnings(tidygels:::gel_gtable(gel))
   panel <- gt$grobs[[which(gt$layout$name == "panel-1")]]
-  splices <- Filter(function(g) inherits(g, "segments"), panel$children)[[1]]
-  expect_equal(as.numeric(splices$x0), c(2, 3, 4) / 5)
+  frames <- Filter(function(g) inherits(g, "rect"), panel$children)[[1]]
+  # runs of 2, 1, 1 and 1 lanes of 4 mm, with 1 mm gaps between them
+  expect_equal(as.numeric(frames$x), c(0, 9, 14, 19) / 23)
   # the groups are joined in the new order: one label each
   header <- gt$grobs[[which(gt$layout$name == "header-1")]]
   texts <- Filter(function(g) inherits(g, "text"), header$children)
@@ -166,8 +188,10 @@ test_that("ladder marks are projected onto strips", {
     add_ladder(gel, "blot", x = c(0.1, 0.1), y = c(0.2, 0.3), ladder = "PageRuler Plus Prestained", sizes = c(70, 60)),
     "Not bands of"
   )
-  with_show <- add_ladder(gel, "blot", x = 20 / 120, y = 60 / 80, sizes = 70, show = 55)
+  with_show <- adjust_ladder(gel, show = 55)
   expect_null(tidygels:::strip_marks(with_show, with_show$strips[[1]]))
+  expect_equal(tidygels:::strip_marks(adjust_ladder(with_show), gel$strips[[1]])$size, 70)
+  expect_error(adjust_ladder(gel, show = "70"), "numeric")
 })
 
 test_that("a gel renders to a gtable with panels and saves", {

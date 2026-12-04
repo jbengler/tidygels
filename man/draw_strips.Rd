@@ -16,22 +16,31 @@ draw_strips(
 
 \item{image}{Name of the image to show first.}
 
-\item{clipboard}{Also copy the code to the clipboard (needs the 'clipr'
-package).}
+\item{clipboard}{Also copy the printed code to the clipboard (needs the
+'clipr' package).}
 
 \item{viewer}{Where to show the gadget, see \code{\link[shiny:runGadget]{shiny::runGadget()}}.}
 }
 \value{
-The gel with the drawn strips and ladders, invisibly. The code is
-printed to the console.
+The gel with the drawn strips and ladders, invisibly.
 }
 \description{
-Opens the images of a gel in a Shiny gadget with two tools. When you are
-done, it prints the matching \code{\link[=add_strip]{add_strip()}} and \code{\link[=add_ladder]{add_ladder()}} calls, to
-paste into your script. The script stays the only record of the figure:
-the gadget only points.
+Opens the images of a gel in a Shiny gadget with two tools. What happens
+when you click Done depends on the gel:
 }
 \details{
+\itemize{
+\item With a geometry folder (\code{tidygel(geometry = )}, see
+\link{geometry_format}), the gadget writes the lines, lane dividers and
+ladder marks to the folder, and the script names the strips:
+\code{add_strip("RFP")}. It lists the \code{add_strip()} calls to add for strips
+that the script doesn't add yet. Cancel writes nothing.
+\item Without one, it prints the matching \code{\link[=add_strip]{add_strip()}} and \code{\link[=add_ladder]{add_ladder()}}
+calls, to paste into your script.
+}
+
+Either way, the gadget only points: what the figure shows stays in the
+script.
 \itemize{
 \item \strong{Line tool}: click the outer edge of the first band (on the left),
 then the outer edge of the last band (on the right). Each line becomes
@@ -42,9 +51,9 @@ later strips and place the lane labels, so fix them there first. Instead
 of two clicks, you can also drag from one edge to the other. Drag the
 end of a line to move it, or click it and then click where it should
 go. A line runs from the first to the last lane; if the outer lanes
-have no band to click on (ladder lanes, for example), add \code{span} to the
-printed call. The height and all other settings of a strip stay in the
-code.
+have no band to click on (ladder lanes, for example), give \code{span} in
+the code (it is then also written to the geometry folder). The height
+and all other settings of a strip stay in the code.
 \item \strong{Ladder tool}: choose the ladder and the size of the first band you
 mark, then click the ladder bands from top to bottom. The size of each
 mark is written next to it. Drag a mark to move it, and click it to
@@ -71,9 +80,12 @@ and never reaches the figure (see \code{\link[=adjust_exposure]{adjust_exposure(
 }
 
 Calling \code{draw_strips()} on a gel that already has strips and ladders shows
-them for editing. The printed calls keep all arguments you added yourself
-(\code{height}, \code{label}, \code{show}, ...); only the points change. Paste them in
-place of the earlier calls.
+them for editing, together with the strips of the geometry folder that
+the script doesn't add. The printed calls keep all arguments you added
+yourself (\code{height}, \code{label}, ...); only the points change. Paste them in
+place of the earlier calls. With a geometry folder, nothing needs to be
+pasted, unless points, \code{span} or \code{borders} are given in the code: they
+win over the folder, and the gadget says so.
 }
 \examples{
 \dontrun{

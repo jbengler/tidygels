@@ -4,16 +4,7 @@
 \alias{add_ladder}
 \title{Add size markers from a ladder}
 \usage{
-add_ladder(
-  gel,
-  image,
-  x,
-  y,
-  sizes = NULL,
-  ladder = NULL,
-  anchor = NULL,
-  show = NULL
-)
+add_ladder(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL)
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
@@ -29,21 +20,20 @@ is marked but not labelled.}
 \item{ladder}{Name of a ladder in \code{\link[=gel_ladders]{gel_ladders()}}.}
 
 \item{anchor}{Size of the first band, when \code{sizes} is not given.}
-
-\item{show}{Sizes to show on the strips. By default all marks that fall
-inside a strip. Journals usually prefer a few.}
 }
 \value{
 The gel with the ladder added. A new ladder for an image replaces
 the earlier one for that image; ladders on other images of the membrane
-are kept.
+are kept, and so are marks of the geometry folder on other images.
 }
 \description{
 Marks the bands of a ladder (molecular weight or DNA size marker) on an
 image. The marks belong to the membrane, not to a strip: every strip cut
 from an image of the same membrane shows the marks that fall inside it, as
 ticks with sizes on its left side. Use \code{\link[=draw_strips]{draw_strips()}} to click the bands;
-it prints the matching \code{add_ladder()} call.
+it prints the matching \code{add_ladder()} call, or writes the marks to the
+gel's geometry folder (see \link{geometry_format}), which needs no
+\code{add_ladder()} call at all. Choose the sizes shown with \code{\link[=adjust_ladder]{adjust_ladder()}}.
 }
 \details{
 Sizes are either given directly with \code{sizes}, or taken from a ladder of
@@ -69,6 +59,7 @@ A size marked on several images is placed at the mean position.
 gel |>
   add_ladder("pStat1_white", ladder = "Precision Plus Protein",
              x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
-             sizes = c(150, 100, 75), show = c(100, 75))
+             sizes = c(150, 100, 75)) |>
+  adjust_ladder(show = c(100, 75))
 }
 }

@@ -28,7 +28,8 @@ Imports:
     stats,
     tibble,
     tiff,
-    tools
+    tools,
+    utils
 Suggests:
     clipr,
     miniUI,

@@ -4,7 +4,13 @@
 \alias{tidygels_options}
 \title{Set global defaults for gels}
 \usage{
-tidygels_options(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL)
+tidygels_options(
+  lane_width = NULL,
+  gap = NULL,
+  fontsize = NULL,
+  border = NULL,
+  splice_gap = NULL
+)
 }
 \arguments{
 \item{lane_width}{Width of one lane in mm. Package default: 4.}
@@ -15,6 +21,11 @@ tidygels_options(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL)
 
 \item{border}{Draw a thin black line around each strip. Package default:
 \code{TRUE}.}
+
+\item{splice_gap}{Width of the white gap between the panels of a spliced
+strip, in mm. With \code{0}, the panels' borders touch, which gives a single
+line (a black line marks the splice when \code{border = FALSE}). Package
+default: 1.}
 }
 \value{
 The previous options, invisibly, as a list for \code{\link[=options]{options()}}.

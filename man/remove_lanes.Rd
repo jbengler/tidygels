@@ -18,8 +18,10 @@ The gel without these lanes.
 \description{
 Leaves lanes out of all strips (to show them in another order, see
 \code{\link[=reorder_lanes]{reorder_lanes()}}). Where lanes are left out between other
-lanes, the strips are spliced: a black line marks the place, as journals
-ask for. Lanes at the left or right end are just cut off. The lanes keep
+lanes, the strips are spliced: they are split into panels with a white
+gap between them, as facets in ggplot2, which marks the place as
+journals ask for (set the gap's width with
+\code{tidygels_options(splice_gap = )}). Lanes at the left or right end are just cut off. The lanes keep
 their numbers: label all lanes with \code{\link[=label_lanes]{label_lanes()}} and use the lane
 numbers of the membrane here. The source data figure
 (\code{\link[=save_source_data]{save_source_data()}}) marks removed lanes with a cross.

@@ -104,8 +104,8 @@ strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) 
 #' strips.
 #'
 #' @param gel A [tidygel()].
-#' @param width Width of the strips (all lanes shown, together). Sets the
-#'   lane width to fit.
+#' @param width Width of the strips (all lanes shown, together, with the
+#'   white gaps at splices). Sets the lane width to fit.
 #' @param height Not supported for gels: their height follows from the
 #'   strips. Must be `NULL`.
 #' @param units Units of `width`, `lane_width` and `gap`: `"mm"`, `"cm"` or
@@ -191,33 +191,43 @@ adjust_lane_labels <- function(gel, angle = NULL, fontsize = NULL) {
 #' @param fontsize Font size in points. Package default: 7.
 #' @param border Draw a thin black line around each strip. Package default:
 #'   `TRUE`.
+#' @param splice_gap Width of the white gap between the panels of a spliced
+#'   strip, in mm. With `0`, the panels' borders touch, which gives a single
+#'   line (a black line marks the splice when `border = FALSE`). Package
+#'   default: 1.
 #'
 #' @returns The previous options, invisibly, as a list for [options()].
 #' @export
-tidygels_options <- function(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL) {
+tidygels_options <- function(lane_width = NULL, gap = NULL, fontsize = NULL, border = NULL,
+                             splice_gap = NULL) {
   if (!is.null(lane_width)) check_length(lane_width, "lane_width", rlang::current_env())
   if (!is.null(gap)) check_length(gap, "gap", rlang::current_env(), zero = TRUE)
   if (!is.null(fontsize)) check_length(fontsize, "fontsize", rlang::current_env())
+  if (!is.null(splice_gap)) check_length(splice_gap, "splice_gap", rlang::current_env(), zero = TRUE)
   if (!is.null(border) && !rlang::is_bool(border)) {
     cli::cli_abort("{.arg border} must be {.code TRUE} or {.code FALSE}.")
   }
   invisible(options(
     tidygels.lane_width = lane_width, tidygels.gap = gap, tidygels.fontsize = fontsize,
-    tidygels.border = border
+    tidygels.border = border, tidygels.splice_gap = splice_gap
   ))
 }
 
 gel_style <- function(gel) {
   lw <- gel$style$lane_width %||% getOption("tidygels.lane_width", 4)
+  splice_gap <- getOption("tidygels.splice_gap", 1)
   if (!is.null(gel$style$width)) {
-    lw <- gel$style$width / sum(figure_widths(gel)[kept_lanes(gel)])
+    # the width includes the gaps at splices
+    gaps <- (length(lane_runs(gel)) - 1) * splice_gap
+    lw <- max(gel$style$width - gaps, 0.01) / sum(figure_widths(gel)[kept_lanes(gel)])
   }
   list(
     lane_width = lw,
     gap = gel$style$gap %||% getOption("tidygels.gap", 1),
     fontsize = gel$style$fontsize %||% getOption("tidygels.fontsize", 7),
     lane_angle = gel$style$lane_angle,
-    border = getOption("tidygels.border", TRUE)
+    border = getOption("tidygels.border", TRUE),
+    splice_gap = splice_gap
   )
 }
 

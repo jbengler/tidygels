@@ -4,7 +4,7 @@
 \alias{tidygel}
 \title{Start a gel figure}
 \usage{
-tidygel(images, n_lanes)
+tidygel(images, n_lanes, geometry = NULL)
 }
 \arguments{
 \item{images}{A data frame of images from \code{\link[=read_blots]{read_blots()}}, with unique
@@ -14,6 +14,11 @@ names. Images with the same \code{membrane} share their ladder marks (see
 \item{n_lanes}{Number of lanes on the membranes, counting all lanes the
 strips run across, including ladder lanes and lanes to be left out of
 the figure with \code{\link[=remove_lanes]{remove_lanes()}}.}
+
+\item{geometry}{Path of a geometry folder, which holds where the strips
+and ladder marks are on the images (see \link{geometry_format}). Without it,
+the points are given in the code. The folder doesn't need to exist yet:
+\code{\link[=draw_strips]{draw_strips()}} writes it.}
 }
 \value{
 A \code{tidygel} object.
@@ -35,5 +40,9 @@ images <- read_blots("blots")
 
 tidygel(images, n_lanes = 5) |>
   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
+
+# points from a geometry folder written by draw_strips()
+tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+  add_strip("pStat1")
 }
 }

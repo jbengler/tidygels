@@ -4,7 +4,9 @@
 #' image. The marks belong to the membrane, not to a strip: every strip cut
 #' from an image of the same membrane shows the marks that fall inside it, as
 #' ticks with sizes on its left side. Use [draw_strips()] to click the bands;
-#' it prints the matching `add_ladder()` call.
+#' it prints the matching `add_ladder()` call, or writes the marks to the
+#' gel's geometry folder (see [geometry_format]), which needs no
+#' `add_ladder()` call at all. Choose the sizes shown with [adjust_ladder()].
 #'
 #' Sizes are either given directly with `sizes`, or taken from a ladder of
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
@@ -30,21 +32,20 @@
 #'   is marked but not labelled.
 #' @param ladder Name of a ladder in [gel_ladders()].
 #' @param anchor Size of the first band, when `sizes` is not given.
-#' @param show Sizes to show on the strips. By default all marks that fall
-#'   inside a strip. Journals usually prefer a few.
 #'
 #' @returns The gel with the ladder added. A new ladder for an image replaces
 #'   the earlier one for that image; ladders on other images of the membrane
-#'   are kept.
+#'   are kept, and so are marks of the geometry folder on other images.
 #' @examples
 #' \dontrun{
 #' gel |>
 #'   add_ladder("pStat1_white", ladder = "Precision Plus Protein",
 #'              x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
-#'              sizes = c(150, 100, 75), show = c(100, 75))
+#'              sizes = c(150, 100, 75)) |>
+#'   adjust_ladder(show = c(100, 75))
 #' }
 #' @export
-add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL, show = NULL) {
+add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL) {
   check_tidygel(gel)
   mc <- match.call()
   args <- strip_args(mc, environment())
@@ -95,13 +96,10 @@ add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = N
       }
     }
   }
-  if (!is.null(show) && !is.numeric(show)) {
-    cli::cli_abort("{.arg show} must be a numeric vector of sizes.")
-  }
   unit <- if (is.null(entry)) "kDa" else entry$unit
   marks <- list(
     image = image, x = as.numeric(x), y = as.numeric(y), sizes = as.numeric(sizes),
-    unit = unit, show = show, ladder = if (is.null(entry)) NULL else entry$name, args = args
+    unit = unit, ladder = if (is.null(entry)) NULL else entry$name, args = args
   )
   # a new ladder for an image replaces the earlier one
   gel$ladders <- Filter(function(l) l$image != image, gel$ladders)
@@ -114,14 +112,14 @@ add_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = N
 }
 
 # The pooled marks of a membrane (of the image `image`), from all its
-# images: x, y (relative), size and the image each was marked on. `show`
-# filters each ladder's marks; marks without size are dropped unless
-# `all` is set.
+# images: x, y (relative), size and the image each was marked on. The sizes
+# chosen with adjust_ladder() are kept; marks without size are dropped
+# unless `all` is set.
 membrane_marks <- function(gel, image, all = FALSE) {
   imgs <- membrane_images(gel, image)
   parts <- lapply(Filter(function(l) l$image %in% imgs, gel$ladders), function(l) {
     keep <- if (all) rep(TRUE, length(l$y)) else !is.na(l$sizes)
-    if (!all && !is.null(l$show)) keep <- keep & l$sizes %in% l$show
+    if (!all && !is.null(gel$ladder_show)) keep <- keep & l$sizes %in% gel$ladder_show
     data.frame(x = l$x[keep], y = l$y[keep], size = l$sizes[keep], image = rep(l$image, sum(keep)))
   })
   do.call(rbind, c(list(data.frame(x = numeric(), y = numeric(), size = numeric(), image = character())), parts))
@@ -145,6 +143,32 @@ strip_marks <- function(gel, strip) {
   }
   out <- stats::aggregate(list(pos = pos[keep]), list(size = m$size[keep]), mean)
   out[order(out$pos), c("pos", "size")]
+}
+
+#' Choose the ladder sizes shown
+#'
+#' Strips show the ladder marks that fall inside them, as ticks with sizes
+#' on their left side. Journals usually prefer a few, labelled sizes; choose
+#' them here. The marks themselves come from [add_ladder()] or the geometry
+#' folder (see [geometry_format]).
+#'
+#' @param gel A [tidygel()].
+#' @param show Sizes to show on the strips, in the unit of the ladders, for
+#'   all membranes of the gel. `NULL` shows all marks with a size.
+#'
+#' @returns The gel with the sizes chosen.
+#' @examples
+#' \dontrun{
+#' gel |> adjust_ladder(show = c(100, 75, 50))
+#' }
+#' @export
+adjust_ladder <- function(gel, show = NULL) {
+  check_tidygel(gel)
+  if (!is.null(show) && (!is.numeric(show) || length(show) == 0 || anyNA(show))) {
+    cli::cli_abort("{.arg show} must be a numeric vector of sizes, or {.code NULL} for all.")
+  }
+  gel$ladder_show <- show
+  gel
 }
 
 #' Ladders

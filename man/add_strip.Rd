@@ -6,13 +6,13 @@
 \usage{
 add_strip(
   gel,
-  image,
-  from,
-  to,
+  strip,
+  from = NULL,
+  to = NULL,
   height = 2,
   above = NULL,
   below = NULL,
-  label = image,
+  label = strip,
   borders = NULL,
   span = NULL
 )
@@ -20,13 +20,15 @@ add_strip(
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{image}{Name of the image to cut the strip from (column \code{name} of the
-images).}
+\item{strip}{Name of the strip: a strip of the geometry folder, or,
+with \code{from} and \code{to}, the name of the image to cut the strip from
+(column \code{name} of the images).}
 
 \item{from, to}{Outer edges of the first and the last lane, as \code{c(x, y)}
 in relative coordinates of the image: \code{0} is the left or top edge, \code{1}
 the right or bottom edge. Band edges are easy to see, so click the outer
-edge of the first band and of the last band.}
+edge of the first band and of the last band. By default from the
+geometry folder.}
 
 \item{height}{Height of the strip, in lanes, centred on the line.}
 
@@ -35,20 +37,21 @@ that are not centred in the region to show. Each defaults to half of
 \code{height}.}
 
 \item{label}{Label on the right of the strip, usually the protein or
-antibody. Defaults to the image name; \code{NA} for none. Strips are referred
-to by their label (or image name), so it must be unique in a gel.}
+antibody. Defaults to the strip's name; \code{NA} for none. Strips are
+referred to by their label (or name), so it must be unique in a gel.}
 
 \item{borders}{Dividers between the lanes the line runs across, as
 positions along the line: \code{0} is \code{from}, \code{1} is \code{to}. One less than the
-number of lanes in \code{span}, increasing. By default the first strip's
-dividers, or equal lanes for the first strip.}
+number of lanes in \code{span}, increasing. By default from the geometry
+folder, else the first strip's dividers, or equal lanes for the first
+strip.}
 
 \item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
-default the line spans all lanes. Use it when the outer lanes have no
-band to click on, for example ladder lanes: with \code{span = c(2, 14)}, the
-line runs from the outer edge of the band in lane 2 to the outer edge of
-the band in lane 14, and lane 1 is added on the left, as wide as an
-average lane of the line.}
+default from the geometry folder, else the line spans all lanes. Use it
+when the outer lanes have no band to click on, for example ladder
+lanes: with \code{span = c(2, 14)}, the line runs from the outer edge of the
+band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
+added on the left, as wide as an average lane of the line.}
 }
 \value{
 The gel with the strip added.
@@ -59,10 +62,16 @@ strip is defined by one line drawn across the bands, from the outer edge
 of the band in the first lane (on the left) to the outer edge of the band
 in the last lane (on the right). The line sets the strip's angle, its
 horizontal centre line and its width: the strip spans exactly the line.
-Use \code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse; it prints the
-matching \code{add_strip()} calls.
+Use \code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse.
 }
 \details{
+The line comes from the code or from the gel's geometry folder (see
+\link{geometry_format}). With a geometry folder, \code{add_strip("RFP")} takes the
+line, \code{span} and \code{borders} of the strip called \code{"RFP"} from the folder;
+\code{\link[=draw_strips]{draw_strips()}} writes it. Without one, give \code{from} and \code{to};
+\code{\link[=draw_strips]{draw_strips()}} prints the matching calls. Points, \code{span} and \code{borders}
+given in the code win over the folder.
+
 Lanes are rarely equally wide. Dividers between the lanes are placed
 along the line: by default, the first strip divides its line into equal
 lanes, and later strips take over the first strip's dividers. Give
@@ -82,6 +91,12 @@ an average lane is wide, whatever the resolution of the image.
 }
 \examples{
 \dontrun{
+# lines from the geometry folder
+tidygel(images, n_lanes = 5, geometry = "fig1_geometry") |>
+  add_strip("pStat1", height = 2) |>
+  add_strip("Vinculin", above = 1, below = 0.5)
+
+# lines in the code
 gel |>
   add_strip("pStat1", from = c(0.12, 0.43), to = c(0.88, 0.45), height = 2) |>
   add_strip("Vinculin", from = c(0.10, 0.62), to = c(0.86, 0.60), above = 1, below = 0.5)

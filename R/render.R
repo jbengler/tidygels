@@ -18,14 +18,15 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   lwd <- 0.5
   lw <- st$lane_width
   runs <- lane_runs(gel)
+  lp <- lane_positions(gel, lw, st$splice_gap)
+  W <- lp$width
   # x of each run in the figure, as fractions of the strips' width
-  fw <- figure_widths(gel)
-  run_w <- vapply(runs, function(r) sum(fw[r]), numeric(1))
-  run_x <- c(0, cumsum(run_w)) / sum(run_w)
-  W <- sum(run_w) * lw
+  run_x0 <- vapply(runs, function(r) lp$x0[match(r[1], lp$lane)], numeric(1)) / W
+  run_x1 <- vapply(runs, function(r) lp$x1[match(r[length(r)], lp$lane)], numeric(1)) / W
   strips <- lapply(gel$strips, function(s) build_strip(gel, s, runs, lw))
   warn_strips(strips)
   warn_lanes(gel)
+  inform_unused(gel)
 
   # columns: markers, strips, labels
   marks <- unlist(lapply(strips, function(b) if (!is.null(b$marks)) format_size(b$marks$size)))
@@ -36,7 +37,7 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   label_w <- if (any(nzchar(labels))) max(text_mm(labels, fs)) + 1.2 else 0
 
   # header rows
-  header <- header_rows(gel, lw, fs, st$lane_angle)
+  header <- header_rows(gel, lw, fs, st$lane_angle, lp)
   heights <- c(vapply(header, `[[`, numeric(1), "height"))
   strip_rows <- integer(0)
   for (i in seq_along(strips)) {
@@ -77,18 +78,21 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
     rasters <- lapply(seq_along(runs), function(k) {
       grid::rasterGrob(
         grDevices::as.raster(b$grey[, attr(b$grey, "run") == k, drop = FALSE]),
-        x = run_x[k], width = run_x[k + 1] - run_x[k], hjust = 0,
+        x = run_x0[k], width = run_x1[k] - run_x0[k], hjust = 0,
         height = grid::unit(1, "npc"), interpolate = FALSE
       )
     })
-    splices <- if (length(runs) > 1) {
-      x <- run_x[2:length(runs)]
-      grid::segmentsGrob(x0 = x, x1 = x, y0 = 0, y1 = 1, gp = grid::gpar(col = "black", lwd = lwd))
+    # Each run is its own panel, as facets in ggplot2: a splice is the white
+    # gap between two panels. Without a gap or borders, a black line marks it.
+    border <- if (st$border) {
+      grid::rectGrob(x = run_x0, width = run_x1 - run_x0, hjust = 0,
+                     gp = grid::gpar(fill = NA, col = "black", lwd = lwd))
     } else {
       grid::nullGrob()
     }
-    border <- if (st$border) {
-      grid::rectGrob(gp = grid::gpar(fill = NA, col = "black", lwd = lwd))
+    splices <- if (length(runs) > 1 && !st$border && st$splice_gap == 0) {
+      x <- run_x0[-1]
+      grid::segmentsGrob(x0 = x, x1 = x, y0 = 0, y1 = 1, gp = grid::gpar(col = "black", lwd = lwd))
     } else {
       grid::nullGrob()
     }
@@ -193,12 +197,22 @@ ladder_unit <- function(gel) {
 
 # Header levels, from top to bottom. All but the last join neighbouring lanes
 # with the same label and underline them; the last labels single lanes.
-header_rows <- function(gel, lw, fs, angle) {
+# Where the lanes of the figure are, in mm from the left edge of the strips,
+# in the figure's order: lanes are `lw` wide on average, and a splice adds a
+# white gap of `gap` mm.
+lane_positions <- function(gel, lw, gap) {
+  keep <- kept_lanes(gel)
+  w <- figure_widths(gel)[keep] * lw
+  splice <- c(0, as.numeric(diff(keep) != 1))
+  x0 <- cumsum(c(0, w[-length(w)])) + cumsum(splice) * gap
+  list(lane = keep, x0 = x0, x1 = x0 + w, width = x0[length(x0)] + w[length(w)])
+}
+
+header_rows <- function(gel, lw, fs, angle, lp = lane_positions(gel, lw, 0)) {
   keep <- kept_lanes(gel)
   lanes <- as.data.frame(gel$lanes)[keep, , drop = FALSE]
   gw <- figure_widths(gel)[keep]
-  cum <- c(0, cumsum(gw))
-  tot <- sum(gw)
+  tot <- lp$width
   gp <- grid::gpar(fontsize = fs)
   line_mm <- fs * pt_to_mm
   rows <- list()
@@ -211,9 +225,9 @@ header_rows <- function(gel, lw, fs, angle) {
       grobs <- list()
       for (j in seq_along(r$values)) {
         if (is.na(r$values[j]) || !nzchar(r$values[j])) next
-        x0 <- cum[r$start[j]] / tot
-        x1 <- cum[r$end[j] + 1] / tot
-        inset <- 0.4 / (tot * lw)
+        x0 <- lp$x0[r$start[j]] / tot
+        x1 <- lp$x1[r$end[j]] / tot
+        inset <- 0.4 / tot
         grobs <- c(grobs, list(
           grid::textGrob(r$values[j], x = (x0 + x1) / 2, y = grid::unit(1.2, "mm"), vjust = 0, gp = gp),
           grid::segmentsGrob(x0 = x0 + inset, x1 = x1 - inset, y0 = grid::unit(0.6, "mm"),
@@ -228,7 +242,7 @@ header_rows <- function(gel, lw, fs, angle) {
       show <- !is.na(labs) & nzchar(labs)
       widths <- text_mm(labs[show], fs)
       a <- angle %||% (if (any(widths > lw * gw[show] * 0.95)) 90 else 0)
-      x <- (cum[which(show)] + gw[show] / 2) / tot
+      x <- (lp$x0[show] + lp$x1[show]) / 2 / tot
       y <- grid::unit(0.8, "mm")
       g <- if (a == 0) {
         grid::textGrob(labs[show], x = x, y = y, vjust = 0, gp = gp)
