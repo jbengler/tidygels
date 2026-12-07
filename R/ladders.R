@@ -3,19 +3,20 @@
 #' Marks the bands of a ladder (molecular weight or DNA size marker) on an
 #' image. The marks belong to the membrane, not to a strip: every strip cut
 #' from an image of the same membrane shows the marks that fall inside it, as
-#' ticks with sizes on its left side. Use [draw_strips()] to click the bands;
-#' it writes the `place_ladder()` calls into a placement function (see
-#' [load_placement()]). Choose the sizes shown with [adjust_ladder()].
+#' ticks with sizes on its left side. Click the bands with the Ladder tool of
+#' [edit_workspace()], which prints the `place_ladder()` calls; type them
+#' with `add_ladder()` (the same verb, for marks typed in code). Choose the
+#' sizes shown, or hide the marks, with [adjust_ladder()].
 #'
 #' Sizes are either given directly with `sizes`, or taken from a ladder of
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
 #' first band given (`anchor`), and the following bands get the next sizes of
 #' the ladder. With both `ladder` and `sizes`, the sizes are checked against
-#' the ladder, which is how [draw_strips()] writes the call: bands that were
-#' skipped (faint, merged or cut off) are simply missing from `sizes`.
+#' the ladder, which is how [edit_workspace()] writes the call: bands that
+#' were skipped (faint, merged or cut off) are simply missing from `sizes`.
 #'
 #' @section Several images of a membrane: Images with the same `membrane`
-#'   (see [read_blots()]) pool their ladder marks. Mark each band on the
+#'   (see [read_gels()]) pool their ladder marks. Mark each band on the
 #'   image where it is visible, with one `place_ladder()` call per image: for
 #'   example the coloured bands of a prestained ladder in the red and the
 #'   green channel of a fluorescent scan, or the whole ladder on the
@@ -23,40 +24,37 @@
 #'   not show it. Strips from any image of the membrane show all its marks.
 #'   A size marked on several images is placed at the mean position.
 #'
+#'   When the gel is drawn, two ladders of one membrane from different
+#'   catalogue entries are an error, and the same size marked far apart on
+#'   two images of the membrane gives a warning: both usually mean a wrong
+#'   `membrane`.
+#'
 #' @param gel A [tidygel()].
-#' @param image Name of the image the bands were marked on.
+#' @param file The image the bands were marked on, by file name (without
+#'   folder).
 #' @param x,y Positions of the bands, in relative coordinates of the image,
 #'   one per band, usually from top to bottom.
 #' @param sizes Sizes of the bands, one per position. `NA` for a band that
 #'   is marked but not labelled.
 #' @param ladder Name of a ladder in [gel_ladders()].
 #' @param anchor Size of the first band, when `sizes` is not given.
+#' @param channel The channel, for a file that holds several images.
 #'
-#' @returns The gel with the ladder placed. A new ladder for an image
-#'   replaces the earlier one for that image; ladders on other images of the
-#'   membrane are kept.
+#' @returns The gel with the ladder placed. New marks for an image replace
+#'   the earlier ones for that image; marks on other images of the membrane
+#'   are kept.
 #' @examples
 #' \dontrun{
 #' gel |>
-#'   place_ladder("pStat1_white", ladder = "Precision Plus Protein",
+#'   place_ladder(file = "pStat1_white.tif", ladder = "Precision Plus Protein",
 #'                x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
 #'                sizes = c(150, 100, 75)) |>
 #'   adjust_ladder(show = c(100, 75))
 #' }
 #' @export
-place_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL) {
+place_ladder <- function(gel, file, x, y, sizes = NULL, ladder = NULL, anchor = NULL, channel = NULL) {
   check_tidygel(gel)
-  gel <- record_call(gel, "place_ladder", match.call(), environment())
-  mc <- match.call()
-  args <- strip_args(mc, environment())
-  if (!rlang::is_string(image) || !image %in% gel$images$name) {
-    cli::cli_abort(c(
-      "{.arg image} must be the name of one of the gel's images.",
-      "i" = "Images: {.val {gel$images$name}}.",
-      "i" = if (is.character(image) && length(image) > 1)
-        "To share marks between images, give them the same {.field membrane} and mark each band where it is visible."
-    ))
-  }
+  image <- resolve_image(gel, file, channel)
   if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) || length(x) < 1 || anyNA(x) || anyNA(y)) {
     cli::cli_abort("{.arg x} and {.arg y} must be numeric vectors of the same length, without missing values.")
   }
@@ -83,7 +81,7 @@ place_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor =
     if (!is.null(anchor)) {
       cli::cli_abort("Give either {.arg sizes} or {.arg anchor}, not both.")
     }
-    if (!is.numeric(sizes) || length(sizes) != length(x)) {
+    if (!(is.numeric(sizes) || all(is.na(sizes))) || length(sizes) != length(x)) {
       cli::cli_abort("{.arg sizes} must be numeric, with one size per position.")
     }
     if (!is.null(entry)) {
@@ -99,11 +97,12 @@ place_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor =
   unit <- if (is.null(entry)) "kDa" else entry$unit
   marks <- list(
     image = image, x = as.numeric(x), y = as.numeric(y), sizes = as.numeric(sizes),
-    unit = unit, ladder = if (is.null(entry)) NULL else entry$name, args = args
+    unit = unit, ladder = if (is.null(entry)) NULL else entry$name
   )
-  # a new ladder for an image replaces the earlier one
-  gel$ladders <- Filter(function(l) l$image != image, gel$ladders)
-  gel$ladders[[length(gel$ladders) + 1]] <- marks
+  # new marks for an image replace the earlier ones, in their place
+  k <- match(image, vapply(gel$ladders, `[[`, character(1), "image"))
+  if (is.na(k)) k <- length(gel$ladders) + 1
+  gel$ladders[[k]] <- marks
   units <- unique(vapply(gel$ladders, `[[`, character(1), "unit"))
   if (length(units) > 1) {
     cli::cli_abort("All ladders of a gel must use the same unit, not {.val {units}}.")
@@ -111,15 +110,21 @@ place_ladder <- function(gel, image, x, y, sizes = NULL, ladder = NULL, anchor =
   gel
 }
 
+#' @rdname place_ladder
+#' @export
+add_ladder <- place_ladder
+
 # The pooled marks of a membrane (of the image `image`), from all its
 # images: x, y (relative), size and the image each was marked on. The sizes
 # chosen with adjust_ladder() are kept; marks without size are dropped
 # unless `all` is set.
 membrane_marks <- function(gel, image, all = FALSE) {
   imgs <- membrane_images(gel, image)
+  show <- gel$ladder_show
   parts <- lapply(Filter(function(l) l$image %in% imgs, gel$ladders), function(l) {
     keep <- if (all) rep(TRUE, length(l$y)) else !is.na(l$sizes)
-    if (!all && !is.null(gel$ladder_show)) keep <- keep & l$sizes %in% gel$ladder_show
+    if (!all && is.numeric(show)) keep <- keep & l$sizes %in% show
+    if (!all && isFALSE(show)) keep[] <- FALSE
     data.frame(x = l$x[keep], y = l$y[keep], size = l$sizes[keep], image = rep(l$image, sum(keep)))
   })
   do.call(rbind, c(list(data.frame(x = numeric(), y = numeric(), size = numeric(), image = character())), parts))
@@ -133,7 +138,7 @@ strip_marks <- function(gel, strip) {
   if (nrow(m) == 0) {
     return(NULL)
   }
-  image <- gel$images[gel$images$name == strip$image, ]
+  image <- gel$images[gel$images$id == strip$image, ]
   fr <- strip_frame(strip, image)
   p <- image_to_frame(fr, m$x * image$width, m$y * image$height)
   pos <- (p$v + fr$above) / (fr$above + fr$below)
@@ -145,28 +150,69 @@ strip_marks <- function(gel, strip) {
   out[order(out$pos), c("pos", "size")]
 }
 
+# Checks of the pooled marks of each membrane, when the gel is drawn:
+# different catalogue ladders are an error, the same size marked far apart
+# (by more than `tol` of the image height) on two images a warning.
+check_membrane_ladders <- function(gel, tol = 0.05, call = rlang::caller_env()) {
+  im <- gel$images
+  for (m in unique(im$membrane)) {
+    ls <- Filter(function(l) l$image %in% im$id[im$membrane == m], gel$ladders)
+    if (length(ls) < 2) next
+    named <- Filter(function(l) !is.null(l$ladder), ls)
+    ladders <- unique(vapply(named, `[[`, character(1), "ladder"))
+    if (length(ladders) > 1) {
+      files <- vapply(named, `[[`, character(1), "image")
+      cli::cli_abort(c(
+        "The images of membrane {.val {m}} name different ladders.",
+        "x" = paste0("{.file ", files, "}: ", vapply(named, `[[`, character(1), "ladder")),
+        "i" = "Check the {.field membrane} column: images of one membrane share their ladder marks."
+      ), call = call)
+    }
+    for (i in seq_len(length(ls) - 1)) {
+      for (j in seq(i + 1, length(ls))) {
+        a <- ls[[i]]
+        b <- ls[[j]]
+        common <- intersect(a$sizes[!is.na(a$sizes)], b$sizes[!is.na(b$sizes)])
+        for (size in common) {
+          ya <- mean(a$y[a$sizes %in% size])
+          yb <- mean(b$y[b$sizes %in% size])
+          if (abs(ya - yb) > tol) {
+            cli::cli_warn(c(
+              "{format_size(size)} {a$unit %||% ''} is marked at {round(ya, 2)} on {.file {a$image}} and at {round(yb, 2)} on {.file {b$image}}, membrane {.val {m}}.",
+              "i" = "Images of one membrane share their ladder marks; check the {.field membrane} column."
+            ), call = call)
+          }
+        }
+      }
+    }
+  }
+  invisible()
+}
+
 #' Choose the ladder sizes shown
 #'
 #' Strips show the ladder marks that fall inside them, as ticks with sizes
 #' on their left side. Journals usually prefer a few, labelled sizes; choose
-#' them here. The marks themselves come from [place_ladder()], usually in a
-#' placement (see [load_placement()]).
+#' them here, or hide the marks. The marks themselves come from
+#' [place_ladder()], usually printed by [edit_workspace()].
 #'
 #' @param gel A [tidygel()].
-#' @param show Sizes to show on the strips, in the unit of the ladders, for
-#'   all membranes of the gel. `NULL` shows all marks with a size.
+#' @param show `TRUE` to show all marks with a size, `FALSE` to hide all
+#'   marks, or the sizes to show, in the unit of the ladders, for all
+#'   membranes of the gel.
 #'
 #' @returns The gel with the sizes chosen.
 #' @examples
 #' \dontrun{
 #' gel |> adjust_ladder(show = c(100, 75, 50))
+#' gel |> adjust_ladder(show = FALSE)
 #' }
 #' @export
-adjust_ladder <- function(gel, show = NULL) {
+adjust_ladder <- function(gel, show = TRUE) {
   check_tidygel(gel)
-  gel <- record_call(gel, "adjust_ladder", match.call(), environment())
-  if (!is.null(show) && (!is.numeric(show) || length(show) == 0 || anyNA(show))) {
-    cli::cli_abort("{.arg show} must be a numeric vector of sizes, or {.code NULL} for all.")
+  ok <- rlang::is_bool(show) || (is.numeric(show) && length(show) > 0 && !anyNA(show))
+  if (!ok) {
+    cli::cli_abort("{.arg show} must be {.code TRUE}, {.code FALSE} or a numeric vector of sizes.")
   }
   gel$ladder_show <- show
   gel
@@ -175,7 +221,7 @@ adjust_ladder <- function(gel, show = NULL) {
 #' Ladders
 #'
 #' The catalogue of ladders (molecular weight and DNA size markers) that
-#' [place_ladder()] and [draw_strips()] know. Use the name in `ladder`. Ladders
+#' [place_ladder()] and [edit_workspace()] know. Use the name in `ladder`. Ladders
 #' that are not in the catalogue can always be used by giving the sizes
 #' directly.
 #'

@@ -25,3 +25,22 @@ make_white <- function(dir = withr::local_tempdir(.local_envir = parent.frame())
   tiff::writeTIFF(m, path, bits.per.sample = 8L)
   path
 }
+
+# Evaluates workspace code (as pasted into a script) and applies the
+# function `name` to x.
+eval_workspace <- function(code, name, x) {
+  env <- new.env(parent = asNamespace("tidygels"))
+  eval(parse(text = unclass(code)), env)
+  get(name, envir = env)(x)
+}
+
+# A file with two different channels (red and green): one membrane, two
+# images.
+make_rgb <- function(dir = withr::local_tempdir(.local_envir = parent.frame())) {
+  a <- array(0.1, c(80, 120, 3))
+  a[38:42, 15:25, 1] <- 0.9
+  a[58:62, 15:25, 2] <- 0.7
+  path <- file.path(dir, "scan.tif")
+  tiff::writeTIFF(a, path, bits.per.sample = 8L)
+  path
+}

@@ -48,8 +48,8 @@ v1 has none of it.
    each strip and click the ladder bands. The gadget prints the matching code.
 3. **Paste the code** into the script and add what the gadget doesn't own:
    strip height, protein labels, exposure, lane labels.
-4. **Check with static previews** (strips on the raw images, the finished
-   gel) and adjust numbers in the script.
+4. **Check the finished gel** by printing it, and adjust numbers in the
+   script.
 5. **Export** the gel on its own, or place it in a tidylayouts figure, and
    export the source-data figure.
 
@@ -207,7 +207,7 @@ and prints code. Working name to be decided (see open questions).
   the clipboard (rstudioapi / clipr as optional dependencies).
 - Relative coordinates are rounded to 4 decimals (about 0.3 px on 3072 px).
 - The package works without the gadget: numbers can be typed by hand and
-  checked with the static previews. Tests run this way.
+  checked in the printed gel. Tests run this way.
 
 ## Display
 
@@ -369,6 +369,363 @@ and prints code. Working name to be decided (see open questions).
   flip while dragging. Display only for now; printing an
   `adjust_exposure()` call from it is possible later. Gamma and local
   contrast are left out.
+
+## Workspaces (concept, 2026-12-07; to replace placement files)
+
+A shared concept for tidygels, tidycyto and tidymontage: the decisions
+made by hand that are tied to specific inputs and tedious to type (strip
+lines, ladder and band marks; gates, channels, compensation; crops, zooms,
+arrows). **A gadget helps to write them as code, and the code lives in the
+script.** None of the packages is published yet: the pattern is fixed now,
+the same in all three.
+
+The day began with workspace files (`workspaces/wb4.R`, applied by the
+constructor, rewritten by the gadget). Most of the design work then went
+into keeping three copies in sync: the script, the file and the object in
+R, each of which users can change. It was dropped the same day for the
+simplest idea, the first one: the gadget returns code, and the script
+carries all the responsibility (see Rejected).
+
+### Name
+
+**Workspace.** Aspirational on purpose: every package may add to it later.
+FlowJo users know it as "what I decided by hand for this analysis", and
+tidycyto already uses it. Here it names the function of hand-made
+decisions that the gadget prints. Rejected: *analysis* (too broad),
+*settings* (sounds like global preferences), *setup* (sounds like a step
+done once).
+
+### State, not recipe
+
+- Reproducibility comes from **raw data + script**: the script is the
+  recipe, including its workspace functions. Objects don't record their
+  own recipe (no call recording, no replay, no `gel_recipe()`).
+- Objects hold their current state; computing is cheap, the clicking is
+  not, and the clicking is kept as readable code.
+
+### In a script
+
+```r
+# pasted from edit_workspace(gel), 2026-12-07
+apply_workspace <- function(x) {
+  x |>
+    place_strip("RFP", file = "RFP_10sec.tif",
+                from = c(0.1802, 0.6714), to = c(0.7845, 0.6069),
+                borders = c(0.0791, 0.1581, 0.2372, 0.3162, 0.3953, 0.4743)) |>
+    place_strip("Stat1", file = "Stat1_10sec.tif",
+                from = c(0.1249, 0.5954), to = c(0.7244, 0.5901)) |>
+    place_strip("Stat1 long", file = "Stat1_10sec.tif",
+                from = c(0.1249, 0.7012), to = c(0.7244, 0.6957)) |>
+    place_ladder(file = "pStat1_5min.tif", x = c(0.162, 0.162), y = c(0.474, 0.562),
+                 ladder = "Precision Plus Protein", sizes = c(75, 50)) |>
+    place_band_labels(file = "Stat1_10sec.tif", x = c(0.3, 0.3), y = c(0.595, 0.615))
+}
+
+gel <- read_gels("images") |>
+  tidygel(n_lanes = 13) |>
+  apply_workspace() |>
+  label_lanes(lanes) |>
+  add_strip("RFP", height = 2) |>
+  add_strip("Stat1", label = c("STAT1α", "STAT1β"))
+
+# edit_workspace(gel)    # "Copy code" prints apply_workspace(); paste it over the old one
+```
+
+- **The gadget returns code; the user pastes it.** The function lives at
+  the top of the script, or in a file of its own that the script
+  `source()`s: the user's choice, ordinary R, no loader.
+- **A function, not loose lines**: the replacement unit is obvious (from
+  `{` to `}`), the pipe stays readable (fifty lines of gates become one
+  call), and variants are swapped by one word (`wsp1()` → `wsp2()`; a key
+  that `wsp2` lacks is an error on the `add_strip()` line that uses it).
+- **First time**: no function yet; the edit line runs on the plain
+  object, "Copy code" prints a new `apply_workspace()`, the user pastes it and
+  adds `apply_workspace() |>` to the pipe.
+- **After an edit**, the `gel` in memory is unchanged until the pasted
+  code runs: the ordinary case of a stale result.
+- Users run everything from the script, not the console: the edit line
+  stays in the script, commented, and is run by selecting it.
+
+### Functions
+
+| Function | Does | Returns |
+|---|---|---|
+| `edit_workspace(x, name = "apply_workspace", ..., viewer)` | Opens the gadget on the object's inputs and its current placements (strips, ladder and band marks). The button "Copy code" prints a function `name <- function(x) { x \|> ... }` that rebuilds them (a `workspace_code` object, printed by its print method), copies it to the clipboard and says so, and returns it invisibly; Cancel prints "No changes" and returns an empty `workspace_code`. `x` is never changed, no file is written. Errors when not interactive. | `workspace_code`, invisibly (printed) |
+
+- **`name`**: the function's name, so the edit line states it and
+  re-running it prints the same name. The default is a verb, so the pipe
+  reads `gel |> apply_workspace()`; variants get their own (`name =
+  "wsp1"`). `apply_` is not a package verb family: no package exports an
+  `apply_*()`, it only names the user's own function.
+- **The gadget reads the object, not the script.** It shows every
+  placement the object holds, whether it came from `apply_workspace()` or
+  from `place_*()` calls elsewhere in the pipe, and "Copy code" prints all of them
+  in one function. A placement the script overrides with
+  `add_strip("RFP", from = ...)` comes back as the overridden geometry:
+  what you see is what you get. Code added by hand inside the function is
+  not part of the state and is not printed; the user, pasting over it,
+  sees that.
+- **The result is a value, printed by its print method** (tidyverse
+  design guide, side-effect soup). `edit_workspace()` returns the code as
+  a `workspace_code` object (a character vector with a class), so it can
+  be assigned and tested; Cancel returns an empty one, which prints "No
+  changes" (one return type). **The gadget calls the print method itself
+  and returns the code invisibly** (changed 2026-12-07 after trying it in
+  tidygels): autoprinting the visible result was lost in RStudio after the
+  gadget closed, for example when run from an R Markdown chunk, whose
+  output goes below the chunk.
+- **The button is "Copy code"**, not "Done": it says what happens (the
+  code is printed and copied). Not "Copy to clipboard": without clipr
+  there is no clipboard, and the code is printed too.
+- **The clipboard write is advertised** (spooky action: a change outside
+  the package's own tree is acceptable when said): "Copy code" reports "✔
+  Copied `apply_workspace()` to the clipboard". There is no session store and
+  no other global state: results depend only on the script and the raw
+  data (make inputs explicit). If clipboard and console are both lost,
+  reopening `edit_workspace()` and pressing "Copy code" prints it again: the
+  gadget reads the object.
+- **Round-trip tests for every entry kind** (decided 2026-12-07). Turning
+  state back into code is the one piece of machinery, and it must stay in
+  step with the verbs' signatures. Each entry kind gets a test: build an
+  object, take its `workspace_code`, evaluate it on a fresh object, and
+  check the state is identical. Old pasted code is plain R calls, so
+  changed verbs are handled by ordinary lifecycle deprecation, not by a
+  format version.
+- **"Copy code" prints the function only**, no `add_strip()` lines; the gel's
+  print method lists which strips are placed but not added.
+- **No arguments for where the gadget opens**: it remembers the last
+  image for the session. Dropped from `draw_strips()`: `name` and `file`
+  of placement files, `image`, `clipboard` (now always).
+
+### Identity: files and keys
+
+- **Inputs are identified by their file name**: every entry that belongs
+  to an image names it, `file = "pStat1_5min.tif"` (not the path, so
+  folders can move), plus `channel =` only where one file holds several
+  gel images. Repeated file names (the same name in two folders) are an
+  error in the gadget: rename the raw files to use it. A renamed raw file
+  is an error in the script, on the line that names it: the script
+  carries the responsibility.
+- **Entities have keys, chosen in the gadget**, as tidycyto's gates always
+  were: strips (and zoom views, gates and populations in the siblings),
+  the things the script picks by key. The gadget asks for a key when a
+  strip is drawn; the default is the file stem, and a second strip on the
+  same file gets " 2" proposed; keys are unique, which the gadget
+  enforces, and can be renamed there. In code the key is simply the first
+  argument.
+- **Marks have no keys**: ladder marks belong to their file; band labels
+  are matched by position, top to bottom, to the strip's `label =`.
+- **No `name` column.** It mixed three things (which input, which entity,
+  what text to show); now the file says which input, the key which
+  entity, and `label =` what is shown. Metadata (`membrane`, ...) are
+  ordinary columns, added with dplyr and matched on like `filepath`.
+- **Ladder marks are recorded per file, pooled per membrane when drawn.**
+  `place_ladder(file = )` records the marks on the image where each band
+  was visible; every strip cut from an image of the same `membrane` shows
+  them all (a size marked twice: mean position), as the code does today
+  (`membrane_marks()`). `membrane` defaults to the file stem and is set
+  with dplyr by matching on file names (`mutate(membrane =
+  str_remove(membrane, "_white$"))`), never by position. The gadget sees
+  it, so it keeps showing the membrane's marks from other images lighter
+  and editable. Two checks when the gel is drawn:
+  - **Conflicting ladders**: two files of one membrane naming different
+    ladders (catalogue or sizes) are an error naming both files.
+  - **Implausible pooling**: the same size marked far apart on two images
+    of one membrane gives a warning ("150 kDa marked at 0.31 on
+    Vinculin_white.tif and 0.48 on Vinculin.tif, membrane Vinculin"),
+    which catches a typo in `membrane`.
+
+### Rules
+
+- **The workspace places geometry; the script decides what's shown**
+  (figure packages). The gadget writes `place_*()` calls: where something
+  is on an image, not whether, how large or in which order it appears.
+  `place_*()` are ordinary exported verbs, usable anywhere in a pipe.
+- **Every `place_x()` has an `add_x()` that takes the full geometry**, so
+  everything can also be typed in code, and `add_x()` arguments overwrite
+  a placement by pipe order. The default differs:
+
+  | | Placed | In the script |
+  |---|---|---|
+  | **Selections** (strips) | not shown until `add_x()` | `add_x()` shows them, in the script's order and size |
+  | **Marks** (ladder, band labels) | shown with their strip | `add_x()` adds or replaces; `adjust_x()` hides or styles |
+
+  tidygels: `place_strip()` → `add_strip("RFP", height =, label =)`;
+  `place_ladder()` → shown with the strips it falls in, hidden with
+  `adjust_ladder(show = FALSE)`, `add_ladder()` in code;
+  `place_band_labels()` → positions for the strip's `label` vector. **No
+  `add_band_labels()`**: band positions are only ever clicked; in code a
+  strip has one label, centred, and several labels need band marks (the
+  error says so).
+- **The key of an `add_*()` call is what it adds, never an image.** Values
+  per image go in a table argument with a `filepath` column or other
+  columns to match on.
+- **Keys link, labels display.** The key links `add_strip("RFP")` to
+  `place_strip("RFP", ...)`; the text shown is `label =`, defaulting to
+  the key. Renaming a key in the gadget means the script's `add_strip()`
+  lines must follow.
+- **Keys are resolved when a verb is called**: `add_strip("RFP")` looks up
+  the placement right away, so an unknown key is an error on that line,
+  naming the keys that exist.
+- **Keyed**: calling a verb again on the same key updates it, argument by
+  argument, so pasting a new `apply_workspace()` next to an old one still
+  gives the new geometry.
+- **Pipe order decides**, nothing else.
+- **The print method lists the keys** and what the script did with them:
+
+  ```r
+  gel
+  #> <tidygel> 4 images, 13 lanes
+  #> Strips: RFP, Stat1 (added); Stat1 long (placed, not added)
+  #> Ladder marks: pStat1_5min.tif (2)
+  #> Overridden in the script: RFP (line)
+  ```
+
+### The gadget
+
+- **It sees the object's inputs and placements**: images, membranes and
+  lanes (`n_lanes`), and the strip lines, ladder and band marks. Verbs
+  like `remove_lanes()`, `reorder_lanes()` or `flip_gel()` change what the
+  figure shows, not what the gadget places on; the gadget always works on
+  the full original images.
+- **Boxes have no top or bottom edge.** The line and the side edges are
+  drawn at full strength; side edges and lane dividers fade out upward and
+  downward, since the height is decided in the script. The figure shows
+  what each strip cuts out, and the source data (`save_source_data()`) the
+  full boxes with the real heights on the original images.
+- **Band marks are plain arrows**, drawn with the tool "Band labels"
+  (written as `place_band_labels()`): no numbers, no label texts. They
+  belong to the image they were clicked on (not pooled per membrane like
+  ladder marks: channels show different proteins). When the gel is drawn,
+  each strip takes the marks inside its height, top to bottom, and matches
+  them to its `label` vector; a count mismatch is an error naming both
+  counts. `x` stays: in a tilted strip it changes the height across the
+  strip.
+- The browser only points; R computes and draws.
+
+### Per package
+
+- **tidygels**: placement files (`placements.R`, `load_placement()`,
+  `draw_strips()`) become `edit_workspace()` printing `apply_workspace()`.
+  Drop call recording, replay and `gel_recipe()`; `add_strip()` updates on
+  a repeated key; the gadget draws open boxes and plain arrows.
+  `preview_strips()` goes (decided 2026-12-07: the gadget shows the
+  lines, dividers and marks, the figure what is cut out, and the source
+  data the real boxes on the original images; only the on-screen view of
+  the boxes in context was its own, rarely needed);
+  `place_ladder()` stays; `place_bands()` becomes `place_band_labels()`
+  (gadget tool "Band labels"); `place_images()` goes; placements get
+  `file =`, strips keys typed in the gadget; `adjust_ladder(show =)` is
+  added, `add_ladder()` comes back for marks typed in code. `read_blots()`
+  becomes `read_gels()`, its column `file` becomes `filepath`, and the
+  `name` column goes; `membrane` defaults to the file stem. This changes
+  the data model above ("a `name` the other verbs refer to").
+- **tidycyto**: the gadget prints `apply_workspace()` with
+  `adjust_compensation(<tribble>)`, `adjust_channel()`, `add_gate()` with
+  vertices as tribbles, `adjust_gate(file = )` and `add_population()`
+  (analysis package: a gate always counts, so no `place_`). The workspace
+  object, the CSV folder, `new_` / `read_` / `write_` / `set_` /
+  `check_workspace()` go; `edit_workspace(x, ..., controls, max_events,
+  viewer)` returns code instead of the object. tidycyto gets a constructor,
+  `tidycyto()`; the `sample` column goes (samples identified by file).
+  FACSDiva repeats file names across experiments: those raw files must be
+  renamed before the gadget can work on them together.
+- **tidymontage**: no gadget yet. Crops, zooms and arrows are placed, one
+  call per image: `place_crop(file =, center =, angle =)` (one crop per
+  image), `place_zoom("zoom 1", file =, center =)` (keyed by zoom view and
+  file), `place_arrows(file =, x =, y =)` (replaced as a set); `series =`
+  for multi-series files. In the script:
+  - **Crops and zoom views are all or nothing.** `add_crop(width = 40)`
+    has no image key and crops every image at one size (one
+    magnification); centres come from the placements, and `center =` takes
+    a table as today (`x`, `y`, optional `angle`, `filepath` or other
+    columns to match on) whose rows override them. An image with no centre
+    is an error naming it. `add_zoom("zoom 1", width = 8, label =
+    "Synapse")` likewise; the default label is the zoom's position among
+    the script's `add_zoom()` calls, not its key.
+  - **Arrows are marks**: shown on their image wherever their tip falls
+    (main panels, crops, zooms). `add_arrows(at =)` holds only positions
+    and replaces the arrows of the images it matches;
+    `adjust_arrows(show =, size =, color =)` styles them.
+  - The gadget shows a crop's centre, its size only as a faint default,
+    and which images still lack a centre for the crop and each zoom view.
+
+### Rejected along the way
+
+- **Workspace files** (decided and dropped 2026-12-07): one plain-text
+  file per workspace, `workspaces/wb4.R`, applied by the constructor
+  (`tidygel(workspace = )`), rewritten whole by the gadget on Done, with a
+  loader that whitelisted the package's verbs, a header with the version,
+  and `expect_inputs()` recording each name's file. Users can change the
+  script, the file and the object in R, so most of the design went into
+  keeping them in sync, and every fix moved the weak spot: names shifted
+  when a file was added, and a gadget rewriting `expect_inputs()` would
+  have approved the shift; a gadget opened on a subset deleted the other
+  inputs' entries; kept entries for missing inputs never went away;
+  renamed or repeated file names broke the link. Code in the script has
+  one copy, and R does the loading.
+- **Copy-paste of loose lines**: no clear unit to replace; the function is.
+- **A `name` column as the identifier**: names assigned by position shift
+  when a file is added; one name can't serve an image with two strips; it
+  mixed input, entity and label.
+- **Content hashes as identity**: survive renaming but break on every
+  re-export, are slow for large files and unreadable.
+- **Path suffixes for repeated file names** (`"day2/Specimen_001.fcs"`):
+  more rules for a case solved by renaming the raw files.
+- **Entity keys numbered from the file** (`pStat1_5min_2`): long, and the
+  script has to use them.
+- **`read_*()` taking a sample table**: one input form is simpler.
+- **Done listing `add_*()` lines**: the print method lists placed but
+  unadded keys.
+- **A placement function in a shared `placements.R`, parsed and written
+  by the gadget** (built): the same idea with machinery; now the gadget
+  only prints and R loads.
+- **A lazy object** that reruns a file whenever drawn: the same variable
+  would draw differently tomorrow without any code having run.
+- **A gadget that changes and returns the object**: too much in the
+  background.
+- **A `place_` prefix in tidycyto** (`place_gate()`): a gate always counts.
+- **`stage_` / `draw_`** instead of `place_` / `add_`: `draw_` suggests the
+  gadget or rendering, and a stage is the microscope's.
+- **`place_bands()`, `place_labels()`**: `place_band_labels()` says what
+  the marks are for.
+- **Band marks owned by strips, or numbered**: marks per image, matched
+  when drawn, are simpler.
+- **`add_crop("ctrl_01", center = ...)`**, keyed by image: a crop belongs
+  to the whole montage.
+
+### Precedents
+
+ggThemeAssist / esquisse (gadgets that insert code into the script),
+CytoExploreR (gates drawn interactively into a CSV gating template;
+scripts end up in two versions, draw and apply), flowWorkspace / CytoML
+(binary GatingSets, FlowJo and GatingML XML), ggplot2 (`theme()` merges
+per element). The tidyverse design guide (checked 2026-12-07): make
+inputs explicit (no hidden file or session state behind results);
+side-effect soup (the code is the result, printing its print method);
+spooky action (advertise the clipboard write); type stability (Cancel
+returns an empty `workspace_code`).
+
+### Open
+
+- `edit_workspace()` is registered in the tidygenerics verb registry,
+  section 6. **It must be a generic before any of the three packages is
+  released**: attached together, one package's export masks the other's,
+  and `edit_workspace(gel)` would call tidycyto's version and fail.
+- **tidygenerics owns what is shared** (decided 2026-12-07): the
+  `edit_workspace()` generic (each package provides the method, its
+  gadget), and the `workspace_code` class with its constructor and print
+  method, so there is one print method instead of three competing ones;
+  optionally the formatter that turns a list of calls into the `name <-
+  function(x) { x |> ... }` text, used both for printing and by the
+  round-trip tests. The packages turn their own state into calls and hand
+  them over. This makes tidygenerics a dependency at release; until it is
+  wired, each package keeps internal, unexported copies.
+- **`last_workspace()`** (decided, then dropped 2026-12-07): clipboard
+  plus console is enough; it needed a session store (global state), and
+  without an argument it couldn't be a generic, so three packages'
+  copies would have masked each other.
+- The cross-package conventions are in `tidygenerics/dev/conventions.md`.
 
 ## Placement files (implemented, 2026-12-04; replaces the geometry folder)
 

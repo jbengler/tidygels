@@ -23,7 +23,7 @@ strip's pixels as a string, such as \code{"p0.1"} or \code{"p99.9"}.}
 \item{invert}{\code{TRUE} to show high values dark, \code{FALSE} to show them light,
 \code{NA} to decide from the strip's background.}
 
-\item{strip}{Labels (or image names) of the strips to adjust. By default
+\item{strip}{Keys of the strips to adjust. By default
 all strips added so far.}
 
 \item{...}{Not used; an error if anything is given.}

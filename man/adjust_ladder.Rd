@@ -4,13 +4,14 @@
 \alias{adjust_ladder}
 \title{Choose the ladder sizes shown}
 \usage{
-adjust_ladder(gel, show = NULL)
+adjust_ladder(gel, show = TRUE)
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{show}{Sizes to show on the strips, in the unit of the ladders, for
-all membranes of the gel. \code{NULL} shows all marks with a size.}
+\item{show}{\code{TRUE} to show all marks with a size, \code{FALSE} to hide all
+marks, or the sizes to show, in the unit of the ladders, for all
+membranes of the gel.}
 }
 \value{
 The gel with the sizes chosen.
@@ -18,11 +19,12 @@ The gel with the sizes chosen.
 \description{
 Strips show the ladder marks that fall inside them, as ticks with sizes
 on their left side. Journals usually prefer a few, labelled sizes; choose
-them here. The marks themselves come from \code{\link[=place_ladder]{place_ladder()}}, usually in a
-placement (see \code{\link[=load_placement]{load_placement()}}).
+them here, or hide the marks. The marks themselves come from
+\code{\link[=place_ladder]{place_ladder()}}, usually printed by \code{\link[=edit_workspace]{edit_workspace()}}.
 }
 \examples{
 \dontrun{
 gel |> adjust_ladder(show = c(100, 75, 50))
+gel |> adjust_ladder(show = FALSE)
 }
 }

@@ -14,15 +14,17 @@ add_strip(
   below = NULL,
   label = strip,
   borders = NULL,
-  span = NULL
+  span = NULL,
+  file = NULL,
+  channel = NULL
 )
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{strip}{Name of the strip: a placed strip (see \code{\link[=place_strip]{place_strip()}}), or,
-with \code{from} and \code{to}, the name of the image to cut the strip from
-(column \code{name} of the images).}
+\item{strip}{Key of the strip: the key it was placed with (see
+\code{\link[=place_strip]{place_strip()}}), or a new key when \code{file}, \code{from} and \code{to} are given.
+Other verbs refer to the strip by its key.}
 
 \item{from, to}{Outer edges of the first and the last lane, as \code{c(x, y)}
 in relative coordinates of the image: \code{0} is the left or top edge, \code{1}
@@ -37,13 +39,12 @@ that are not centred in the region to show. Each defaults to half of
 \code{height}.}
 
 \item{label}{Label on the right of the strip, usually the protein or
-antibody. Defaults to the strip's name; \code{NA} for none. Strips are
-referred to by their label (or name), so it must be unique in a gel.
-For several labels, each pointing at its band, give a vector from top
-to bottom and mark the bands with \code{\link[=draw_strips]{draw_strips()}} or \code{\link[=place_bands]{place_bands()}}: one
-label per marked band, \code{NA} for a band without one. The strip is then
-referred to by its name. A single label with one marked band points at
-it; without marks, it is centred.}
+antibody. Defaults to the key; \code{NA} for none. For several labels, each
+pointing at its band, give a vector from top to bottom and mark the
+bands with the "Band labels" tool of \code{\link[=edit_workspace]{edit_workspace()}} (see
+\code{\link[=place_band_labels]{place_band_labels()}}): one label per marked band, \code{NA} for a band
+without one. A single label with one marked band points at it; without
+marks, it is centred.}
 
 \item{borders}{Dividers between the lanes the line runs across, as
 positions along the line: \code{0} is \code{from}, \code{1} is \code{to}. One less than the
@@ -57,9 +58,13 @@ when the outer lanes have no band to click on, for example ladder
 lanes: with \code{span = c(2, 14)}, the line runs from the outer edge of the
 band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
 added on the left, as wide as an average lane of the line.}
+
+\item{file, channel}{The image to cut the strip from, by file name
+(without folder), and the channel for a file with several images. By
+default from the placement.}
 }
 \value{
-The gel with the strip added.
+The gel with the strip added or updated.
 }
 \description{
 Cuts a strip out of an image and adds it to the bottom of the gel. The
@@ -67,24 +72,29 @@ strip is defined by one line drawn across the bands, from the outer edge
 of the band in the first lane (on the left) to the outer edge of the band
 in the last lane (on the right). The line sets the strip's angle, its
 horizontal centre line and its width: the strip spans exactly the line.
-Use \code{\link[=draw_strips]{draw_strips()}} to draw the lines with the mouse.
 }
 \details{
-The line usually comes from a placement: \code{\link[=draw_strips]{draw_strips()}} writes
-\code{\link[=place_strip]{place_strip()}} calls into a placement function, \code{\link[=load_placement]{load_placement()}}
-applies it, and \code{add_strip("RFP")} takes the line, \code{span} and \code{borders}
-of the strip placed as \code{"RFP"}. Points, \code{span} and \code{borders} given in
-\code{add_strip()} win over the placement; with \code{from} and \code{to}, a strip needs
-no placement at all.
+The line usually comes from a placement: \code{\link[=edit_workspace]{edit_workspace()}} prints a
+function of \code{\link[=place_strip]{place_strip()}} calls to paste into the script, and
+\code{add_strip("RFP")} takes the file, line, \code{span} and \code{borders} of the
+strip placed as \code{"RFP"}. The workspace places, the script decides what is
+shown: a placed strip appears only once it is added. Geometry given in
+\code{add_strip()} (\code{file}, \code{from} and \code{to}, \code{span}, \code{borders}) overrides the
+placement; with \code{file}, \code{from} and \code{to}, a strip needs no placement at
+all.
+
+Calling \code{add_strip()} again with the same key updates the strip,
+argument by argument, and keeps its place in the gel:
+\code{add_strip("RFP") |> add_strip("RFP", height = 3)}.
 
 Lanes are rarely equally wide. Dividers between the lanes are placed
 along the line: by default, the first strip divides its line into equal
 lanes, and later strips take over the first strip's dividers. Give
-\code{borders} (or drag the dividers in \code{\link[=draw_strips]{draw_strips()}}) where they don't fit.
-The first strip's dividers place the lane labels. The strip itself is
-never stretched: other strips are scaled as a whole to the width of the
-figure, and a warning tells you if their lanes are off from the first
-strip's.
+\code{borders} (or drag the dividers in \code{\link[=edit_workspace]{edit_workspace()}}) where they don't
+fit. The first strip's dividers place the lane labels. The strip itself
+is never stretched: other strips are scaled as a whole to the width of
+the figure, and a warning tells you if their lanes are off from the
+first strip's.
 
 The direction of the line sets the orientation of the strip. Drawn from
 left to right, the strip is shown as it is in the image; drawn from right
@@ -97,19 +107,20 @@ an average lane is wide, whatever the resolution of the image.
 \examples{
 \dontrun{
 # lines from a placement
-tidygel(images, n_lanes = 5) |>
-  load_placement("fig1") |>
+gel |>
+  apply_workspace() |>
   add_strip("pStat1", height = 2) |>
   add_strip("Vinculin", above = 1, below = 0.5)
 
 # lines in the code
 gel |>
-  add_strip("pStat1", from = c(0.12, 0.43), to = c(0.88, 0.45), height = 2) |>
-  add_strip("Vinculin", from = c(0.10, 0.62), to = c(0.86, 0.60), above = 1, below = 0.5)
+  add_strip("pStat1", file = "pStat1.tif", from = c(0.12, 0.43), to = c(0.88, 0.45)) |>
+  add_strip("Vinculin", file = "Vinculin.tif", from = c(0.10, 0.62), to = c(0.86, 0.60),
+            above = 1, below = 0.5)
 
 # a narrower lane in the middle of five
 gel |>
-  add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5),
+  add_strip("Stat1", file = "Stat1.tif", from = c(0.1, 0.5), to = c(0.9, 0.5),
             borders = c(0.22, 0.44, 0.56, 0.78))
 }
 }

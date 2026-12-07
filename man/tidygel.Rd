@@ -7,9 +7,10 @@
 tidygel(images, n_lanes)
 }
 \arguments{
-\item{images}{A data frame of images from \code{\link[=read_blots]{read_blots()}}, with unique
-names. Images with the same \code{membrane} share their ladder marks (see
-\code{\link[=read_blots]{read_blots()}}); without this column, every image is its own membrane.}
+\item{images}{A data frame of images from \code{\link[=read_gels]{read_gels()}}. Images are
+referred to by their file name. Images with the same \code{membrane} share
+their ladder marks (see \code{\link[=read_gels]{read_gels()}}); without this column, every
+file is its own membrane.}
 
 \item{n_lanes}{Number of lanes on the membranes, counting all lanes the
 strips run across, including ladder lanes and lanes to be left out of
@@ -31,14 +32,17 @@ dividers place the lane labels (see \code{\link[=add_strip]{add_strip()}}).
 }
 \examples{
 \dontrun{
-images <- read_blots("blots")
+# pasted from edit_workspace(gel)
+apply_workspace <- function(x) {
+  x |>
+    place_strip("pStat1", file = "pStat1.tif",
+                from = c(0.12, 0.43), to = c(0.88, 0.45))
+}
 
-tidygel(images, n_lanes = 5) |>
-  label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
-
-# lines from a placement written by draw_strips()
-tidygel(images, n_lanes = 5) |>
-  load_placement("fig1") |>
+read_gels("blots") |>
+  tidygel(n_lanes = 5) |>
+  apply_workspace() |>
+  label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
   add_strip("pStat1")
 }
 }

@@ -14,7 +14,7 @@ largest band to the smallest).
 }
 \description{
 The catalogue of ladders (molecular weight and DNA size markers) that
-\code{\link[=place_ladder]{place_ladder()}} and \code{\link[=draw_strips]{draw_strips()}} know. Use the name in \code{ladder}. Ladders
+\code{\link[=place_ladder]{place_ladder()}} and \code{\link[=edit_workspace]{edit_workspace()}} know. Use the name in \code{ladder}. Ladders
 that are not in the catalogue can always be used by giving the sizes
 directly.
 }

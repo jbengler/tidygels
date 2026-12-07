@@ -1,4 +1,4 @@
-#' Read blot and gel images
+#' Read gel and blot images
 #'
 #' Reads the header of each image and returns a tibble with one row per
 #' image, which [tidygel()] takes as input. Pixels are only read when they are
@@ -16,36 +16,37 @@
 #'   palette itself only tells where its ramp ends, which is used to detect
 #'   saturated pixels.
 #'
-#' File names of blot images are rarely meaningful, so every image gets a
-#' `name` that the other verbs refer to. It is the file name without
-#' extension (plus the channel for multi-channel images); change it with
-#' `dplyr::mutate()` or `$<-` before calling [tidygel()].
+#' The other verbs refer to an image by its file name, without the folder:
+#' `place_strip("RFP", file = "RFP_10sec.tif", ...)`, plus `channel` for one
+#' channel of a file with several. File names must therefore be unique;
+#' rename raw files that repeat a name in another folder.
 #'
 #' @section Membranes: Images of the same membrane in the same position, for
 #'   example the channels of a two-colour fluorescent scan or the signal and
 #'   the white-light image of a chemiluminescence imager, share the column
 #'   `membrane`. Ladder marks are pooled across the images of a membrane:
 #'   bands marked on one of them (see [place_ladder()]) are shown on strips
-#'   from all of them. The channels of one file are one membrane; images
-#'   from different files get different membranes. Give images the same
-#'   `membrane` when the membrane has not moved between them. Their
-#'   resolution may differ, since all positions are relative to the image.
+#'   from all of them. `membrane` defaults to the file name without
+#'   extension, so the channels of one file are one membrane and images from
+#'   different files are different membranes. Give images the same
+#'   `membrane` when the membrane has not moved between them, matching on
+#'   the file names (not on the row order). Their resolution may differ,
+#'   since all positions are relative to the image.
 #'
 #' @param paths Paths to image files, or to folders, in which case all TIFF
 #'   and PNG files in them are read.
 #'
-#' @returns A tibble with columns `name`, `membrane` (see the section
-#'   below), `file`, `channel`, `width`, `height` (in pixels) and
-#'   `max_value` (the highest value the file can hold, see Details).
+#' @returns A tibble with columns `filepath`, `membrane` (see the section
+#'   below), `channel`, `width`, `height` (in pixels) and `max_value` (the
+#'   highest value the file can hold, see Details).
 #' @examples
 #' \dontrun{
-#' images <- read_blots("blots")
-#' images$name <- c("pStat1", "Stat1", "Vinculin", "Vinculin_white")
+#' images <- read_gels("blots")
 #' # the white-light image shows the same membrane as Vinculin
-#' images$membrane[images$name == "Vinculin_white"] <- "Vinculin"
+#' images$membrane <- sub("_white$", "", images$membrane)
 #' }
 #' @export
-read_blots <- function(paths) {
+read_gels <- function(paths) {
   if (!is.character(paths) || length(paths) == 0 || anyNA(paths)) {
     cli::cli_abort("{.arg paths} must be a character vector of files or folders.")
   }
@@ -63,21 +64,24 @@ read_blots <- function(paths) {
   if (length(files) == 0) {
     cli::cli_abort("No TIFF or PNG files found in {.file {paths}}.")
   }
-  files <- normalizePath(files)
+  files <- unique(normalizePath(files))
   rows <- lapply(files, blot_rows)
-  # one membrane per file, named after the file
-  membranes <- make.unique(tools::file_path_sans_ext(basename(files)), sep = "_")
-  for (i in seq_along(rows)) rows[[i]]$membrane <- membranes[i]
   out <- do.call(rbind, rows)
-  out <- out[c("name", "membrane", setdiff(names(out), c("name", "membrane")))]
-  dup <- unique(out$name[duplicated(out$name)])
+  warn_repeated_files(out$filepath)
+  out
+}
+
+# Images are referred to by file name: a name in two folders can't be told
+# apart.
+warn_repeated_files <- function(filepath, call = rlang::caller_env()) {
+  files <- unique(filepath)
+  dup <- unique(basename(files)[duplicated(basename(files))])
   if (length(dup) > 0) {
     cli::cli_warn(c(
-      "Image names are not unique: {.val {dup}}.",
-      "i" = "Give the images unique names before calling {.fn tidygel}."
-    ))
+      "File name{?s} {.file {dup}} {?is/are} used in more than one folder.",
+      "i" = "Images are referred to by file name; rename the raw files to tell them apart."
+    ), call = call)
   }
-  out
 }
 
 blot_rows <- function(file) {
@@ -85,8 +89,8 @@ blot_rows <- function(file) {
   stem <- tools::file_path_sans_ext(basename(file))
   channels <- names(info$channels)
   tibble::tibble(
-    name = if (length(channels) == 1) stem else paste(stem, channels, sep = "_"),
-    file = file,
+    filepath = file,
+    membrane = stem,
     channel = channels,
     width = info$width,
     height = info$height,
@@ -191,7 +195,7 @@ palette_ramp_end <- function(lum) {
 }
 
 image_pixels <- function(image) {
-  read_image_file(image$file)$channels[[image$channel]]
+  read_image_file(image$filepath)$channels[[image$channel]]
 }
 
 quiet_tiff <- function(expr) {

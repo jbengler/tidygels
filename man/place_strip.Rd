@@ -4,19 +4,29 @@
 \alias{place_strip}
 \title{Place strips on the images}
 \usage{
-place_strip(gel, strip, from, to, image = strip, span = NULL, borders = NULL)
+place_strip(
+  gel,
+  strip,
+  file,
+  from,
+  to,
+  span = NULL,
+  borders = NULL,
+  channel = NULL
+)
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{strip}{Name of the strip, used by \code{\link[=add_strip]{add_strip()}}. Unique in a gel.}
+\item{strip}{Key of the strip, used by \code{\link[=add_strip]{add_strip()}} and the other verbs.
+Unique in a gel.}
+
+\item{file}{The image the strip is cut from, by file name (without
+folder).}
 
 \item{from, to}{Outer edges of the first and the last lane of the span, as
 \code{c(x, y)} in relative coordinates of the image (\code{0} is the left or top
 edge, \code{1} the right or bottom edge).}
-
-\item{image}{Name of the image the strip is cut from. Defaults to the
-strip's name.}
 
 \item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
 default all lanes.}
@@ -24,30 +34,34 @@ default all lanes.}
 \item{borders}{Dividers between the lanes of the span, as positions along
 the line (\code{0} is \code{from}, \code{1} is \code{to}), increasing. By default the first
 strip's dividers, or equal lanes for the first strip.}
+
+\item{channel}{The channel, for a file that holds several images.}
 }
 \value{
 The gel with the strip placed.
 }
 \description{
 Records where a strip's line is on its image, without adding the strip to
-the gel: \code{\link[=add_strip]{add_strip()}} adds it, by name, with the height, label and other
-settings. \code{place_strip()} calls are written by \code{\link[=draw_strips]{draw_strips()}} into a
-placement function in \code{placements.R}, together with \code{\link[=place_ladder]{place_ladder()}},
-\code{\link[=place_bands]{place_bands()}} and \code{\link[=place_images]{place_images()}} calls, and applied with
-\code{\link[=load_placement]{load_placement()}}. They can also be written by hand, in the placement
-function or in the script.
+the gel: \code{\link[=add_strip]{add_strip()}} adds it, by its key, with the height, label and
+other settings. \code{place_strip()} calls are printed by \code{\link[=edit_workspace]{edit_workspace()}}
+as a function to paste into the script, together with \code{\link[=place_ladder]{place_ladder()}}
+and \code{\link[=place_band_labels]{place_band_labels()}} calls; they can also be typed anywhere in a
+pipe.
 }
 \details{
 The line runs from the outer edge of the band in the first lane of \code{span}
 (on the left) to the outer edge of the band in the last lane (on the
-right); see \code{\link[=add_strip]{add_strip()}}. Placing a strip again replaces its earlier
-placement.
+right); see \code{\link[=add_strip]{add_strip()}}. Placing a strip again with the same key
+replaces its placement, and a strip already added with that key follows
+it.
 }
 \examples{
 \dontrun{
 gel |>
-  place_strip("RFP", from = c(0.1802, 0.6714), to = c(0.7845, 0.6069)) |>
-  place_strip("RFP 2", image = "RFP", from = c(0.18, 0.81), to = c(0.78, 0.76)) |>
+  place_strip("RFP", file = "RFP_10sec.tif",
+              from = c(0.1802, 0.6714), to = c(0.7845, 0.6069)) |>
+  place_strip("RFP 2", file = "RFP_10sec.tif",
+              from = c(0.18, 0.81), to = c(0.78, 0.76)) |>
   add_strip("RFP", height = 2)
 }
 }

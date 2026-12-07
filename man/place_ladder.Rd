@@ -2,14 +2,36 @@
 % Please edit documentation in R/ladders.R
 \name{place_ladder}
 \alias{place_ladder}
+\alias{add_ladder}
 \title{Place size markers from a ladder}
 \usage{
-place_ladder(gel, image, x, y, sizes = NULL, ladder = NULL, anchor = NULL)
+place_ladder(
+  gel,
+  file,
+  x,
+  y,
+  sizes = NULL,
+  ladder = NULL,
+  anchor = NULL,
+  channel = NULL
+)
+
+add_ladder(
+  gel,
+  file,
+  x,
+  y,
+  sizes = NULL,
+  ladder = NULL,
+  anchor = NULL,
+  channel = NULL
+)
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{image}{Name of the image the bands were marked on.}
+\item{file}{The image the bands were marked on, by file name (without
+folder).}
 
 \item{x, y}{Positions of the bands, in relative coordinates of the image,
 one per band, usually from top to bottom.}
@@ -20,43 +42,51 @@ is marked but not labelled.}
 \item{ladder}{Name of a ladder in \code{\link[=gel_ladders]{gel_ladders()}}.}
 
 \item{anchor}{Size of the first band, when \code{sizes} is not given.}
+
+\item{channel}{The channel, for a file that holds several images.}
 }
 \value{
-The gel with the ladder placed. A new ladder for an image
-replaces the earlier one for that image; ladders on other images of the
-membrane are kept.
+The gel with the ladder placed. New marks for an image replace
+the earlier ones for that image; marks on other images of the membrane
+are kept.
 }
 \description{
 Marks the bands of a ladder (molecular weight or DNA size marker) on an
 image. The marks belong to the membrane, not to a strip: every strip cut
 from an image of the same membrane shows the marks that fall inside it, as
-ticks with sizes on its left side. Use \code{\link[=draw_strips]{draw_strips()}} to click the bands;
-it writes the \code{place_ladder()} calls into a placement function (see
-\code{\link[=load_placement]{load_placement()}}). Choose the sizes shown with \code{\link[=adjust_ladder]{adjust_ladder()}}.
+ticks with sizes on its left side. Click the bands with the Ladder tool of
+\code{\link[=edit_workspace]{edit_workspace()}}, which prints the \code{place_ladder()} calls; type them
+with \code{add_ladder()} (the same verb, for marks typed in code). Choose the
+sizes shown, or hide the marks, with \code{\link[=adjust_ladder]{adjust_ladder()}}.
 }
 \details{
 Sizes are either given directly with \code{sizes}, or taken from a ladder of
 the catalogue (see \code{\link[=gel_ladders]{gel_ladders()}}): name the ladder and the size of the
 first band given (\code{anchor}), and the following bands get the next sizes of
 the ladder. With both \code{ladder} and \code{sizes}, the sizes are checked against
-the ladder, which is how \code{\link[=draw_strips]{draw_strips()}} writes the call: bands that were
-skipped (faint, merged or cut off) are simply missing from \code{sizes}.
+the ladder, which is how \code{\link[=edit_workspace]{edit_workspace()}} writes the call: bands that
+were skipped (faint, merged or cut off) are simply missing from \code{sizes}.
 }
 \section{Several images of a membrane}{
  Images with the same \code{membrane}
-(see \code{\link[=read_blots]{read_blots()}}) pool their ladder marks. Mark each band on the
+(see \code{\link[=read_gels]{read_gels()}}) pool their ladder marks. Mark each band on the
 image where it is visible, with one \code{place_ladder()} call per image: for
 example the coloured bands of a prestained ladder in the red and the
 green channel of a fluorescent scan, or the whole ladder on the
 white-light image of a chemiluminescence blot, whose signal image does
 not show it. Strips from any image of the membrane show all its marks.
 A size marked on several images is placed at the mean position.
+
+When the gel is drawn, two ladders of one membrane from different
+catalogue entries are an error, and the same size marked far apart on
+two images of the membrane gives a warning: both usually mean a wrong
+\code{membrane}.
 }
 
 \examples{
 \dontrun{
 gel |>
-  place_ladder("pStat1_white", ladder = "Precision Plus Protein",
+  place_ladder(file = "pStat1_white.tif", ladder = "Precision Plus Protein",
                x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
                sizes = c(150, 100, 75)) |>
   adjust_ladder(show = c(100, 75))

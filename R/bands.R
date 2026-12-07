@@ -7,8 +7,9 @@
 #' `add_strip("Stat1", label = c("pSTAT1", "STAT1"))`. The marks only say
 #' where the bands are.
 #'
-#' Use [draw_strips()] to click the bands (the Bands tool); it writes the
-#' `place_bands()` calls into a placement function (see [load_placement()]).
+#' Click the bands with the "Band labels" tool of [edit_workspace()], which
+#' prints the `place_band_labels()` calls. In code, a strip has one label,
+#' centred; several labels need band marks.
 #'
 #' Marks belong to the image they were clicked on (unlike ladder marks, they
 #' are not shared by the images of a membrane: channels show different
@@ -17,28 +18,23 @@
 #' the band itself: in a tilted strip, the height changes along the line.
 #'
 #' @param gel A [tidygel()].
-#' @param image Name of the image the bands were marked on.
+#' @param file The image the bands were marked on, by file name (without
+#'   folder).
 #' @param x,y Positions of the bands, in relative coordinates of the image.
+#' @param channel The channel, for a file that holds several images.
 #'
 #' @returns The gel with the marks placed. New marks for an image replace
 #'   the earlier ones for that image.
 #' @examples
 #' \dontrun{
 #' gel |>
-#'   add_strip("Stat1", from = c(0.12, 0.6), to = c(0.72, 0.59),
-#'             label = c("pSTAT1", "STAT1")) |>
-#'   place_bands("Stat1", x = c(0.3, 0.3), y = c(0.585, 0.605))
+#'   place_band_labels(file = "Stat1.tif", x = c(0.3, 0.3), y = c(0.585, 0.605)) |>
+#'   add_strip("Stat1", label = c("pSTAT1", "STAT1"))
 #' }
 #' @export
-place_bands <- function(gel, image, x, y) {
+place_band_labels <- function(gel, file, x, y, channel = NULL) {
   check_tidygel(gel)
-  gel <- record_call(gel, "place_bands", match.call(), environment())
-  if (!rlang::is_string(image) || !image %in% gel$images$name) {
-    cli::cli_abort(c(
-      "{.arg image} must be the name of one of the gel's images.",
-      "i" = "Images: {.val {gel$images$name}}."
-    ))
-  }
+  image <- resolve_image(gel, file, channel)
   if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) || length(x) < 1 || anyNA(x) || anyNA(y)) {
     cli::cli_abort("{.arg x} and {.arg y} must be numeric vectors of the same length, without missing values.")
   }
@@ -46,8 +42,10 @@ place_bands <- function(gel, image, x, y) {
     cli::cli_abort("{.arg x} and {.arg y} must be relative coordinates between 0 and 1.")
   }
   o <- order(y)
-  gel$bands <- Filter(function(b) b$image != image, gel$bands)
-  gel$bands[[length(gel$bands) + 1]] <- list(image = image, x = as.numeric(x)[o], y = as.numeric(y)[o])
+  marks <- list(image = image, x = as.numeric(x)[o], y = as.numeric(y)[o])
+  k <- match(image, vapply(gel$bands, `[[`, character(1), "image"))
+  if (is.na(k)) k <- length(gel$bands) + 1
+  gel$bands[[k]] <- marks
   gel
 }
 
@@ -61,7 +59,7 @@ strip_bands <- function(gel, strip, bands = gel$bands) {
     return(numeric())
   }
   b <- b[[1]]
-  image <- gel$images[gel$images$name == strip$image, ]
+  image <- gel$images[gel$images$id == strip$image, ]
   fr <- strip_frame(strip, image)
   p <- image_to_frame(fr, b$x * image$width, b$y * image$height)
   pos <- (p$v + fr$above) / (fr$above + fr$below)
@@ -79,7 +77,7 @@ strip_labels <- function(gel, strip, call = rlang::caller_env()) {
     if (length(label) > 1) {
       cli::cli_abort(c(
         "Strip {.val {strip_id(strip)}} has {length(label)} labels, but no band marks.",
-        "i" = "Mark its bands with the Bands tool of {.fn draw_strips} (or {.fn place_bands}), one per label."
+        "i" = "Mark its bands with the Band labels tool of {.fn edit_workspace} (or {.fn place_band_labels}), one per label."
       ), call = call)
     }
     if (is.na(label)) {

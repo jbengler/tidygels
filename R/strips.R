@@ -5,23 +5,28 @@
 #' of the band in the first lane (on the left) to the outer edge of the band
 #' in the last lane (on the right). The line sets the strip's angle, its
 #' horizontal centre line and its width: the strip spans exactly the line.
-#' Use [draw_strips()] to draw the lines with the mouse.
 #'
-#' The line usually comes from a placement: [draw_strips()] writes
-#' [place_strip()] calls into a placement function, [load_placement()]
-#' applies it, and `add_strip("RFP")` takes the line, `span` and `borders`
-#' of the strip placed as `"RFP"`. Points, `span` and `borders` given in
-#' `add_strip()` win over the placement; with `from` and `to`, a strip needs
-#' no placement at all.
+#' The line usually comes from a placement: [edit_workspace()] prints a
+#' function of [place_strip()] calls to paste into the script, and
+#' `add_strip("RFP")` takes the file, line, `span` and `borders` of the
+#' strip placed as `"RFP"`. The workspace places, the script decides what is
+#' shown: a placed strip appears only once it is added. Geometry given in
+#' `add_strip()` (`file`, `from` and `to`, `span`, `borders`) overrides the
+#' placement; with `file`, `from` and `to`, a strip needs no placement at
+#' all.
+#'
+#' Calling `add_strip()` again with the same key updates the strip,
+#' argument by argument, and keeps its place in the gel:
+#' `add_strip("RFP") |> add_strip("RFP", height = 3)`.
 #'
 #' Lanes are rarely equally wide. Dividers between the lanes are placed
 #' along the line: by default, the first strip divides its line into equal
 #' lanes, and later strips take over the first strip's dividers. Give
-#' `borders` (or drag the dividers in [draw_strips()]) where they don't fit.
-#' The first strip's dividers place the lane labels. The strip itself is
-#' never stretched: other strips are scaled as a whole to the width of the
-#' figure, and a warning tells you if their lanes are off from the first
-#' strip's.
+#' `borders` (or drag the dividers in [edit_workspace()]) where they don't
+#' fit. The first strip's dividers place the lane labels. The strip itself
+#' is never stretched: other strips are scaled as a whole to the width of
+#' the figure, and a warning tells you if their lanes are off from the
+#' first strip's.
 #'
 #' The direction of the line sets the orientation of the strip. Drawn from
 #' left to right, the strip is shown as it is in the image; drawn from right
@@ -32,9 +37,9 @@
 #' an average lane is wide, whatever the resolution of the image.
 #'
 #' @param gel A [tidygel()].
-#' @param strip Name of the strip: a placed strip (see [place_strip()]), or,
-#'   with `from` and `to`, the name of the image to cut the strip from
-#'   (column `name` of the images).
+#' @param strip Key of the strip: the key it was placed with (see
+#'   [place_strip()]), or a new key when `file`, `from` and `to` are given.
+#'   Other verbs refer to the strip by its key.
 #' @param from,to Outer edges of the first and the last lane, as `c(x, y)`
 #'   in relative coordinates of the image: `0` is the left or top edge, `1`
 #'   the right or bottom edge. Band edges are easy to see, so click the outer
@@ -45,13 +50,12 @@
 #'   that are not centred in the region to show. Each defaults to half of
 #'   `height`.
 #' @param label Label on the right of the strip, usually the protein or
-#'   antibody. Defaults to the strip's name; `NA` for none. Strips are
-#'   referred to by their label (or name), so it must be unique in a gel.
-#'   For several labels, each pointing at its band, give a vector from top
-#'   to bottom and mark the bands with [draw_strips()] or [place_bands()]: one
-#'   label per marked band, `NA` for a band without one. The strip is then
-#'   referred to by its name. A single label with one marked band points at
-#'   it; without marks, it is centred.
+#'   antibody. Defaults to the key; `NA` for none. For several labels, each
+#'   pointing at its band, give a vector from top to bottom and mark the
+#'   bands with the "Band labels" tool of [edit_workspace()] (see
+#'   [place_band_labels()]): one label per marked band, `NA` for a band
+#'   without one. A single label with one marked band points at it; without
+#'   marks, it is centred.
 #' @param borders Dividers between the lanes the line runs across, as
 #'   positions along the line: `0` is `from`, `1` is `to`. One less than the
 #'   number of lanes in `span`, increasing. By default from the
@@ -63,92 +67,106 @@
 #'   lanes: with `span = c(2, 14)`, the line runs from the outer edge of the
 #'   band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
 #'   added on the left, as wide as an average lane of the line.
+#' @param file,channel The image to cut the strip from, by file name
+#'   (without folder), and the channel for a file with several images. By
+#'   default from the placement.
 #'
-#' @returns The gel with the strip added.
+#' @returns The gel with the strip added or updated.
 #' @examples
 #' \dontrun{
 #' # lines from a placement
-#' tidygel(images, n_lanes = 5) |>
-#'   load_placement("fig1") |>
+#' gel |>
+#'   apply_workspace() |>
 #'   add_strip("pStat1", height = 2) |>
 #'   add_strip("Vinculin", above = 1, below = 0.5)
 #'
 #' # lines in the code
 #' gel |>
-#'   add_strip("pStat1", from = c(0.12, 0.43), to = c(0.88, 0.45), height = 2) |>
-#'   add_strip("Vinculin", from = c(0.10, 0.62), to = c(0.86, 0.60), above = 1, below = 0.5)
+#'   add_strip("pStat1", file = "pStat1.tif", from = c(0.12, 0.43), to = c(0.88, 0.45)) |>
+#'   add_strip("Vinculin", file = "Vinculin.tif", from = c(0.10, 0.62), to = c(0.86, 0.60),
+#'             above = 1, below = 0.5)
 #'
 #' # a narrower lane in the middle of five
 #' gel |>
-#'   add_strip("Stat1", from = c(0.1, 0.5), to = c(0.9, 0.5),
+#'   add_strip("Stat1", file = "Stat1.tif", from = c(0.1, 0.5), to = c(0.9, 0.5),
 #'             borders = c(0.22, 0.44, 0.56, 0.78))
 #' }
 #' @export
 add_strip <- function(gel, strip, from = NULL, to = NULL, height = 2, above = NULL, below = NULL,
-                      label = strip, borders = NULL, span = NULL) {
+                      label = strip, borders = NULL, span = NULL, file = NULL, channel = NULL) {
   check_tidygel(gel)
-  gel <- record_call(gel, "add_strip", match.call(), environment())
-  mc <- match.call()
-  args <- strip_args(mc, environment())
-  if (!rlang::is_string(strip) || is.na(strip)) {
-    cli::cli_abort("{.arg strip} must be a single string: the name of a strip or an image.")
+  if (!rlang::is_string(strip) || is.na(strip) || !nzchar(strip)) {
+    cli::cli_abort("{.arg strip} must be a single string: the key of a strip.")
   }
-  if (is.null(from) != is.null(to)) {
-    cli::cli_abort("Give both {.arg from} and {.arg to}, or neither.")
+  given <- strip_args(match.call(), environment())
+  i <- match(strip, strip_keys(gel))
+  args <- if (is.na(i)) given else utils::modifyList(gel$strips[[i]]$args, given, keep.null = FALSE)
+  obj <- build_strip_obj(gel, strip, args)
+  if (is.na(i)) {
+    i <- length(gel$strips) + 1
+  } else {
+    obj$exposure <- gel$strips[[i]]$exposure
   }
-  row <- gel$placed[[strip]]
-  if (is.null(from) && is.null(row)) {
-    known <- names(gel$placed)
-    where <- if (!is.null(gel$placement)) "Placement {.fn {gel$placement$name}}" else "The gel"
-    cli::cli_abort(c(
-      paste(where, "has no strip {.val {strip}}."),
-      "i" = if (length(known) > 0) "Placed strips: {.val {known}}." else if (is.null(gel$placement))
-        "Load a placement with {.fn load_placement}, or give {.arg from} and {.arg to}.",
-      "i" = "Draw strips with {.fn draw_strips}, which writes placements."
-    ))
-  }
-  if (is.null(from)) {
-    from <- row$from
-    to <- row$to
-  }
-  image <- if (!is.null(row)) row$image else strip
-  if (is.null(span) && !is.null(row)) span <- row$span
-  if (is.null(borders) && !is.null(row)) borders <- row$borders
-  strip_obj <- new_strip(gel, image, from, to, height, above, below, label, borders, span)
-  strip_obj$name <- strip
-  strip_obj$args <- args
-  # what the gadget needs to show and write the strip again
-  strip_obj$given <- list(span = span, borders = borders)
-  id <- strip_id(strip_obj)
-  if (id %in% vapply(gel$strips, strip_id, character(1))) {
-    cli::cli_abort(c(
-      "The gel already has a strip called {.val {id}}.",
-      "i" = "Give the strip a unique {.arg label}."
-    ))
-  }
-  gel$strips[[length(gel$strips) + 1]] <- strip_obj
-  gel
+  gel$strips[[i]] <- obj
+  refresh_edges(gel)
 }
 
-# The arguments the user gave, with their values, so that draw_strips() can
-# print the call again with new points.
+strip_keys <- function(gel) vapply(gel$strips, `[[`, character(1), "name")
+
+# The arguments the user gave, with their values.
 strip_args <- function(call, env) {
   given <- setdiff(names(as.list(call))[-1], c("gel", ""))
   stats::setNames(lapply(given, function(a) get(a, envir = env)), given)
 }
 
-new_strip <- function(gel, image, from, to, height, above, below, label, borders, span,
-                      call = rlang::caller_env()) {
-  if (!rlang::is_string(image) || !image %in% gel$images$name) {
+# A strip from the arguments given to add_strip() (args) and its placement.
+build_strip_obj <- function(gel, strip, args, call = rlang::caller_env()) {
+  a <- args
+  if (is.null(a$from) != is.null(a$to)) {
+    cli::cli_abort("Give both {.arg from} and {.arg to}, or neither.", call = call)
+  }
+  row <- gel$placed[[strip]]
+  if (is.null(row) && (is.null(a$from) || is.null(a$file))) {
+    known <- names(gel$placed)
     cli::cli_abort(c(
-      "{.val {image}} is not one of the gel's images.",
-      "i" = "Images: {.val {gel$images$name}}.",
-      "i" = if (length(gel$placed) > 0) "Placed strips: {.val {names(gel$placed)}}."
+      "No strip {.val {strip}} is placed.",
+      "i" = if (length(known) > 0) "Placed strips: {.val {known}}." else "No strips are placed yet.",
+      "i" = "Place strips with {.fn edit_workspace} or {.fn place_strip}, or give {.arg file}, {.arg from} and {.arg to}."
     ), call = call)
   }
+  image <- if (!is.null(a$file)) resolve_image(gel, a$file, a$channel, call) else row$image
+  span <- a$span %||% row$span
+  borders <- a$borders %||% row$borders
+  label <- if ("label" %in% names(a)) a$label else strip
+  obj <- new_strip(gel, image, a$from %||% row$from, a$to %||% row$to, a$height %||% 2,
+                   a$above, a$below, label, borders, span, call)
+  obj$name <- strip
+  obj$args <- a
+  # the geometry as used, for the gadget to write it again
+  obj$given <- list(span = span, borders = borders)
+  obj$overridden <- if (!is.null(row)) {
+    c(if (!is.null(a$file)) "file", if (!is.null(a$from)) "line", intersect(c("span", "borders"), names(a)))
+  }
+  obj
+}
+
+# Lane borders of all strips, in order: strips without borders take over
+# the first strip's.
+refresh_edges <- function(gel) {
+  first <- NULL
+  for (i in seq_along(gel$strips)) {
+    s <- gel$strips[[i]]
+    gel$strips[[i]]$edges <- strip_edges(n_lanes(gel), s$span, s$given$borders, first)
+    if (i == 1) first <- gel$strips[[1]]$edges
+  }
+  gel
+}
+
+new_strip <- function(gel, image, from, to, height, above, below, label, borders, span,
+                      call = rlang::caller_env()) {
   check_point(from, "from", call)
   check_point(to, "to", call)
-  img <- gel$images[gel$images$name == image, ]
+  img <- gel$images[gel$images$id == image, ]
   dist <- sqrt(((to[1] - from[1]) * img$width)^2 + ((to[2] - from[2]) * img$height)^2)
   if (dist < 1) {
     cli::cli_abort("{.arg from} and {.arg to} must be different points.", call = call)
@@ -234,12 +252,10 @@ check_length <- function(x, arg, call, zero = FALSE) {
   }
 }
 
-strip_id <- function(strip) {
-  if (length(strip$label) != 1 || is.na(strip$label)) strip$name %||% strip$image else strip$label
-}
+strip_id <- function(strip) strip$name %||% strip$image
 
 find_strips <- function(gel, strip, call = rlang::caller_env()) {
-  ids <- vapply(gel$strips, strip_id, character(1))
+  ids <- strip_keys(gel)
   if (is.null(strip)) {
     return(seq_along(ids))
   }

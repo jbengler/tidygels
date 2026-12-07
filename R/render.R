@@ -26,7 +26,7 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
   strips <- lapply(gel$strips, function(s) build_strip(gel, s, runs, lw))
   warn_strips(strips)
   warn_lanes(gel)
-  inform_unused(gel)
+  check_membrane_ladders(gel, call = call)
 
   # columns: markers, strips, labels
   marks <- unlist(lapply(strips, function(b) if (!is.null(b$marks)) format_size(b$marks$size)))
@@ -126,7 +126,7 @@ gel_gtable <- function(gel, call = rlang::caller_env()) {
 }
 
 build_strip <- function(gel, strip, runs, lane_width) {
-  image <- gel$images[gel$images$name == strip$image, ]
+  image <- gel$images[gel$images$id == strip$image, ]
   d <- strip_display(strip, image, runs, ladder_lanes(gel), mirror = isTRUE(gel$flipped))
   list(
     id = strip_id(strip),
@@ -158,7 +158,7 @@ warn_lanes <- function(gel, tol = 0.25) {
     cli::cli_warn(c(
       "{cli::qty(sum(bad))}Strip{?s} with lanes off from the first strip's (which place the lane labels):",
       stats::setNames(msg, rep("*", length(msg))),
-      "i" = "Check the lane dividers with {.fn preview_strips} or {.fn draw_strips}."
+      "i" = "Check the lane dividers with {.fn edit_workspace}."
     ), call = NULL)
   }
   invisible()
@@ -274,11 +274,18 @@ text_mm <- function(labels, fontsize) {
     return(0)
   }
   old <- grDevices::dev.cur()
-  grDevices::pdf(NULL)
+  # measured with the device PDFs are saved with (see pdf_device())
+  if (capabilities("cairo")) {
+    f <- tempfile(fileext = ".pdf")
+    grDevices::cairo_pdf(f)
+    on.exit(unlink(f), add = TRUE)
+  } else {
+    grDevices::pdf(NULL)
+  }
   on.exit({
     grDevices::dev.off()
     if (old > 1) grDevices::dev.set(old)
-  })
+  }, add = TRUE, after = FALSE)
   vapply(labels, function(l) {
     grid::convertWidth(grid::grobWidth(grid::textGrob(l, gp = grid::gpar(fontsize = fontsize))), "mm", valueOnly = TRUE)
   }, numeric(1), USE.NAMES = FALSE)
