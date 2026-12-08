@@ -230,7 +230,8 @@ test_that("a gel renders to a gtable with panels and saves", {
   expect_identical(saved$value, gel)
   # view_ companions draw and return the gel invisibly
   pdf(NULL)
-  withr::defer(dev.off())
+  own <- dev.cur()
+  withr::defer(if (own %in% dev.list()) dev.off(own))
   viewed <- withVisible(suppressWarnings(view_gel(gel)))
   expect_false(viewed$visible)
   expect_identical(viewed$value, gel)
@@ -329,4 +330,27 @@ test_that("a flipped gel mirrors every strip without splices", {
   expect_equal(tidygels:::lane_runs(both), list(5L, 3L, 4L, 1L))
   expect_equal(tidygels:::kept_lanes(flip_gel(flipped, FALSE)), 1:5)
   expect_error(flip_gel(gel, NA), "TRUE")
+})
+
+test_that("PDFs fall back to pdf() when Cairo can't be loaded", {
+  images <- read_gels(make_blot())
+  gel <- one_strip(images, height = 1)
+  # as on macOS without XQuartz: Cairo is reported, but no device opens
+  local_mocked_bindings(
+    cairo_pdf = function(...) warning("failed to load cairo DLL"),
+    .package = "grDevices"
+  )
+  pdf(NULL)
+  own <- dev.cur()
+  withr::defer(if (own %in% dev.list()) dev.off(own))
+  f <- withr::local_tempfile(fileext = ".pdf")
+  expect_equal(tidygels:::pdf_device(f), "pdf")
+  dev.off()
+  expect_equal(dev.cur(), own)
+  f2 <- withr::local_tempfile(fileext = ".pdf")
+  suppressWarnings(save_uncropped_gels(gel, f2)) |> expect_message("Saved")
+  expect_true(file.exists(f2))
+  # measuring text leaves the open device alone
+  expect_gt(tidygels:::text_mm("abc", 7), 0)
+  expect_equal(dev.cur(), own)
 })

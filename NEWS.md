@@ -66,3 +66,6 @@
   saving, and both say what they wrote. New `view_gel()` and
   `view_uncropped_gels()` draw without saving and return the gel
   invisibly.
+* PDFs fall back to `pdf()` when R reports Cairo but can't load it (macOS
+  without XQuartz); before, `save_gel()` and `save_uncropped_gels()` wrote
+  no PDF there, and measuring labels closed the open graphics device.

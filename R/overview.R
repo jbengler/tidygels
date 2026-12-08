@@ -276,13 +276,23 @@ save_gtable <- function(gt, filename, dpi, call = rlang::caller_env()) {
 }
 
 # PDFs with embedded fonts via Cairo, which writes any Unicode text (the
-# plain pdf() device turns letters such as α into dots).
-pdf_device <- function(filename, width, height) {
+# plain pdf() device turns letters such as α into dots). R can report Cairo
+# as available while its library fails to load (macOS without XQuartz):
+# cairo_pdf() then only warns and opens no device, so check that one was
+# opened, and fall back to pdf() otherwise.
+pdf_device <- function(filename, width = 7, height = 7) {
   if (capabilities("cairo")) {
-    grDevices::cairo_pdf(filename, width = width, height = height)
-  } else {
-    grDevices::pdf(filename, width = width, height = height, useDingbats = FALSE)
+    n <- length(grDevices::dev.list())
+    opened <- tryCatch({
+      suppressWarnings(grDevices::cairo_pdf(filename, width = width, height = height))
+      length(grDevices::dev.list()) > n
+    }, error = function(e) FALSE)
+    if (opened) {
+      return(invisible("cairo"))
+    }
   }
+  grDevices::pdf(filename, width = width, height = height, useDingbats = FALSE)
+  invisible("pdf")
 }
 
 bitmap_device <- function(type, filename, size, dpi) {

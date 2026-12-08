@@ -275,13 +275,9 @@ text_mm <- function(labels, fontsize) {
   }
   old <- grDevices::dev.cur()
   # measured with the device PDFs are saved with (see pdf_device())
-  if (capabilities("cairo")) {
-    f <- tempfile(fileext = ".pdf")
-    grDevices::cairo_pdf(f)
-    on.exit(unlink(f), add = TRUE)
-  } else {
-    grDevices::pdf(NULL)
-  }
+  f <- tempfile(fileext = ".pdf")
+  pdf_device(f)
+  on.exit(unlink(f), add = TRUE)
   on.exit({
     grDevices::dev.off()
     if (old > 1) grDevices::dev.set(old)

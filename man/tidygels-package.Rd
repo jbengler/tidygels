@@ -4,7 +4,7 @@
 \name{tidygels-package}
 \alias{tidygels}
 \alias{tidygels-package}
-\title{tidygels: Compile Gel and Blot Images for Publications}
+\title{tidygels: Tidy Gels and Blots for Scientific Papers}
 \description{
 Builds publication figures from images of Western blots, PCR gels, Northern blots and similar. Strips are placed by hand with one line across the bands, stacked in one column and labelled with lane headers, protein names and size markers. Contrast changes are linear and applied to whole strips, splice lines are drawn automatically, saturation is reported, and the uncropped source images can be exported with the crop boxes marked, as journals request. Gels work with 'tidylayouts' to build multi-panel figures.
 }
@@ -12,6 +12,7 @@ Builds publication figures from images of Western blots, PCR gels, Northern blot
 Useful links:
 \itemize{
   \item \url{https://github.com/jbengler/tidygels}
+  \item \url{https://jbengler.github.io/tidygels/}
   \item Report bugs at \url{https://github.com/jbengler/tidygels/issues}
 }
 
