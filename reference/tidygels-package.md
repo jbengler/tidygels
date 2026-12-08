@@ -1,4 +1,4 @@
-# tidygels: Compile Gel and Blot Images for Publications
+# tidygels: Tidy Gels and Blots for Scientific Papers
 
 Builds publication figures from images of Western blots, PCR gels,
 Northern blots and similar. Strips are placed by hand with one line
@@ -14,6 +14,8 @@ multi-panel figures.
 Useful links:
 
 - <https://github.com/jbengler/tidygels>
+
+- <https://jbengler.github.io/tidygels/>
 
 - Report bugs at <https://github.com/jbengler/tidygels/issues>
 

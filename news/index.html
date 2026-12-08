@@ -70,6 +70,7 @@
 <code><a href="../reference/add_strip.html">add_strip()</a></code> with a key already in the figure is an error (was: updates the strip). Each strip appears once, in the order of the calls; to show a region twice, mark it under a second key.</li>
 <li>
 <code>save_source_data()</code> is renamed <code><a href="../reference/save_uncropped_gels.html">save_uncropped_gels()</a></code>. <code><a href="../reference/save_gel.html">save_gel()</a></code> and <code><a href="../reference/save_uncropped_gels.html">save_uncropped_gels()</a></code> return the gel visibly, so it is drawn after saving, and both say what they wrote. New <code><a href="../reference/save_gel.html">view_gel()</a></code> and <code><a href="../reference/save_uncropped_gels.html">view_uncropped_gels()</a></code> draw without saving and return the gel invisibly.</li>
+<li>PDFs fall back to <code><a href="https://rdrr.io/r/grDevices/pdf.html" class="external-link">pdf()</a></code> when R reports Cairo but can’t load it (macOS without XQuartz); before, <code><a href="../reference/save_gel.html">save_gel()</a></code> and <code><a href="../reference/save_uncropped_gels.html">save_uncropped_gels()</a></code> wrote no PDF there, and measuring labels closed the open graphics device.</li>
 </ul></div>
   </main></div>
 

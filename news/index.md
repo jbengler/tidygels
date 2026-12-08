@@ -100,3 +100,10 @@
   and
   [`view_uncropped_gels()`](https://jbengler.github.io/tidygels/reference/save_uncropped_gels.md)
   draw without saving and return the gel invisibly.
+- PDFs fall back to [`pdf()`](https://rdrr.io/r/grDevices/pdf.html) when
+  R reports Cairo but can’t load it (macOS without XQuartz); before,
+  [`save_gel()`](https://jbengler.github.io/tidygels/reference/save_gel.md)
+  and
+  [`save_uncropped_gels()`](https://jbengler.github.io/tidygels/reference/save_uncropped_gels.md)
+  wrote no PDF there, and measuring labels closed the open graphics
+  device.
