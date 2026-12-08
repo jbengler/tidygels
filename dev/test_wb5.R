@@ -11,7 +11,27 @@ lanes <- data.frame(
   sample = c(1:6, NA, 1:6)
 )
 
-my_workspace_wb4 <- function(x) {
+my_workspace <- function(x) { x }
+
+gel <-
+  tidygel(images, lanes = lanes) |>
+  my_workspace
+
+edit_workspace(gel)
+
+
+
+
+
+
+
+
+
+
+my_workspace_wb4 <- function(x) { x }
+
+# Workspace from edit_workspace(gel, name = "my_workspace_wb4")
+my_workspace <- function(x) {
   x |>
     place_strip("RFP", file = "20240116_Increment_RFP_10sed_HighR_Gel1_5.tif", from = c(0.1789, 0.6715), to = c(0.73, 0.608)) |>
     place_strip("Vinculin", file = "20240116_Increment_Vinculin_10sed_HighR_Gel1_3.tif", from = c(0.2391, 0.6881), to = c(0.8321, 0.6807)) |>
@@ -31,7 +51,7 @@ gel <-
 
 gel
 
-# edit_workspace(gel, name = "my_workspace_wb4")
+# edit_workspace(gel)
 
 
 
