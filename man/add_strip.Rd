@@ -12,8 +12,10 @@ add_strip(
   height = 2,
   above = NULL,
   below = NULL,
-  label = strip,
-  borders = NULL,
+  label = NULL,
+  bands = NULL,
+  ladder = TRUE,
+  lane_borders = NULL,
   span = NULL,
   file = NULL,
   channel = NULL
@@ -38,19 +40,26 @@ placement.}
 that are not centred in the region to show. Each defaults to half of
 \code{height}.}
 
-\item{label}{Label on the right of the strip, usually the protein or
-antibody. Defaults to the key; \code{NA} for none. For several labels, each
-pointing at its band, give a vector from top to bottom and mark the
-bands with the "Band labels" tool of \code{\link[=edit_workspace]{edit_workspace()}} (see
-\code{\link[=place_band_labels]{place_band_labels()}}): one label per marked band, \code{NA} for a band
-without one. A single label with one marked band points at it; without
-marks, it is centred.}
+\item{label}{Title on the right of the strip, usually the protein or
+antibody. Defaults to the \code{membrane} of the strip's image (see
+\code{\link[=read_gels]{read_gels()}}), else the key; \code{NA} for none. Not shown when the strip
+has \code{bands}.}
 
-\item{borders}{Dividers between the lanes the line runs across, as
-positions along the line: \code{0} is \code{from}, \code{1} is \code{to}. One less than the
-number of lanes in \code{span}, increasing. By default from the
-placement, else the first strip's dividers, or equal lanes for the first
-strip.}
+\item{bands}{Labels of single bands, each pointing at its band, from top
+to bottom as shown in the figure: for example the phosphorylated and
+the total protein, or two isoforms. Mark the bands with the "Band
+labels" tool of \code{\link[=edit_workspace]{edit_workspace()}} (see \code{\link[=place_band_labels]{place_band_labels()}}): one
+label per marked band, \code{NA} for a band without one.}
+
+\item{ladder}{\code{FALSE} to leave out the ladder marks of this strip. To
+hide them in all strips, or choose the sizes shown, see
+\code{\link[=adjust_ladder]{adjust_ladder()}}.}
+
+\item{lane_borders}{Dividers between the lanes the line runs across, as
+positions along the line (\code{0} is \code{from}, \code{1} is \code{to}, not image
+coordinates). One less than the number of lanes in \code{span}, increasing.
+By default from the placement, else the first strip's dividers, or
+equal lanes for the first strip.}
 
 \item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
 default from the placement, else the line spans all lanes. Use it
@@ -76,12 +85,17 @@ horizontal centre line and its width: the strip spans exactly the line.
 \details{
 The line usually comes from a placement: \code{\link[=edit_workspace]{edit_workspace()}} prints a
 function of \code{\link[=place_strip]{place_strip()}} calls to paste into the script, and
-\code{add_strip("RFP")} takes the file, line, \code{span} and \code{borders} of the
-strip placed as \code{"RFP"}. The workspace places, the script decides what is
-shown: a placed strip appears only once it is added. Geometry given in
-\code{add_strip()} (\code{file}, \code{from} and \code{to}, \code{span}, \code{borders}) overrides the
-placement; with \code{file}, \code{from} and \code{to}, a strip needs no placement at
-all.
+\code{add_strip("RFP")} takes the file, line, \code{span} and \code{lane_borders} of
+the strip placed as \code{"RFP"}. The workspace places, the script decides
+what is shown: a placed strip appears only once it is added.
+
+Geometry given in \code{add_strip()} (\code{file}, \code{from} and \code{to}, \code{span},
+\code{lane_borders}) overrides the placement for this strip only, argument by
+argument, as a layer's \code{aes()} overrides the plot's in ggplot2: the
+placement itself never changes, so other figures from the same workspace
+keep it. \code{from} and \code{to} are only given together. With \code{file}, \code{from}
+and \code{to}, a strip needs no placement at all. \code{\link[=edit_workspace]{edit_workspace()}} shows
+such geometry but can't change it: remove it here to edit it there.
 
 Calling \code{add_strip()} again with the same key updates the strip,
 argument by argument, and keeps its place in the gel:
@@ -90,11 +104,11 @@ argument by argument, and keeps its place in the gel:
 Lanes are rarely equally wide. Dividers between the lanes are placed
 along the line: by default, the first strip divides its line into equal
 lanes, and later strips take over the first strip's dividers. Give
-\code{borders} (or drag the dividers in \code{\link[=edit_workspace]{edit_workspace()}}) where they don't
-fit. The first strip's dividers place the lane labels. The strip itself
-is never stretched: other strips are scaled as a whole to the width of
-the figure, and a warning tells you if their lanes are off from the
-first strip's.
+\code{lane_borders} (or drag the dividers in \code{\link[=edit_workspace]{edit_workspace()}}) where they
+don't fit. The first strip's dividers place the lane labels. The strip
+itself is never stretched: other strips are scaled as a whole to the
+width of the figure, and a warning tells you if their lanes are off from
+the first strip's.
 
 The direction of the line sets the orientation of the strip. Drawn from
 left to right, the strip is shown as it is in the image; drawn from right
@@ -103,14 +117,19 @@ upside down.
 
 Heights are given in lanes: \code{height = 2} makes the strip twice as tall as
 an average lane is wide, whatever the resolution of the image.
+
+Ladder marks (\code{\link[=place_ladder]{place_ladder()}}) of the strip's membrane and band marks
+(\code{\link[=place_band_labels]{place_band_labels()}}) of its image are drawn with the strip; they have
+no \code{add_} verb of their own.
 }
 \examples{
 \dontrun{
 # lines from a placement
 gel |>
-  apply_workspace() |>
+  my_workspace() |>
   add_strip("pStat1", height = 2) |>
-  add_strip("Vinculin", above = 1, below = 0.5)
+  add_strip("Stat1", bands = c("STAT1\u03b1", "STAT1\u03b2")) |>
+  add_strip("Vinculin_Bok", above = 1, below = 0.5, ladder = FALSE)
 
 # lines in the code
 gel |>
@@ -121,6 +140,6 @@ gel |>
 # a narrower lane in the middle of five
 gel |>
   add_strip("Stat1", file = "Stat1.tif", from = c(0.1, 0.5), to = c(0.9, 0.5),
-            borders = c(0.22, 0.44, 0.56, 0.78))
+            lane_borders = c(0.22, 0.44, 0.56, 0.78))
 }
 }

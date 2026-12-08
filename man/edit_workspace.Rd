@@ -5,11 +5,11 @@
 \alias{edit_workspace.tidygel}
 \title{Place strips and mark ladders with the mouse}
 \usage{
-edit_workspace(x, name = "apply_workspace", ...)
+edit_workspace(x, name = "my_workspace", ...)
 
 \method{edit_workspace}{tidygel}(
   x,
-  name = "apply_workspace",
+  name = "my_workspace",
   ...,
   viewer = shiny::dialogViewer("tidygels: edit workspace", width = 1300, height = 850)
 )
@@ -17,8 +17,9 @@ edit_workspace(x, name = "apply_workspace", ...)
 \arguments{
 \item{x}{A \code{\link[=tidygel]{tidygel()}}, with or without placements.}
 
-\item{name}{Name of the function to print, any syntactic R name, for
-example \code{"apply_wsp_v2"} for a variant.}
+\item{name}{Name of the function to print, any syntactic R name: one
+per figure of a script (\code{"my_workspace_2"}), or for a variant to
+compare (\code{"my_workspace_v2"}).}
 
 \item{...}{Not used; an error if anything is given.}
 
@@ -36,7 +37,8 @@ code: a function of \code{\link[=place_strip]{place_strip()}}, \code{\link[=plac
 \code{\link[=place_band_labels]{place_band_labels()}} calls,
 }
 \details{
-\if{html}{\out{<div class="sourceCode">}}\preformatted{apply_workspace <- function(x) \{
+\if{html}{\out{<div class="sourceCode">}}\preformatted{# Workspace from edit_workspace(gel, name = "my_workspace")
+my_workspace <- function(x) \{
   x |>
     place_strip("RFP", file = "RFP_10sec.tif", from = ..., to = ...) |>
     ...
@@ -44,31 +46,40 @@ code: a function of \code{\link[=place_strip]{place_strip()}}, \code{\link[=plac
 }\if{html}{\out{</div>}}
 
 printed at the console, copied to the clipboard and returned invisibly.
-Paste it into the script (over the old one) and call it in the pipe,
-before the strips are added: \code{tidygel(images, n_lanes = 13) |> apply_workspace() |> add_strip("RFP")}. The gadget only places; what the
-figure shows stays in the script, which adds the strips by key. Cancel
-prints "No changes" and returns empty code. The gel itself is never
-changed, and no file is written.
+Its first line says which gel it belongs to and how to open it again.
+Paste it into the script over the old one, that line included. The gadget only places; what
+the figure shows stays in the script, which adds the strips by key.
+Cancel prints "No changes" and returns empty code. The gel itself is
+never changed, and no file is written.
 
 The gadget reads the gel, not the script: it shows every placement the
-gel holds, also strips placed but not added, and geometry the script
-gives in \code{\link[=add_strip]{add_strip()}} (which then comes back as placement). "Copy code"
-prints all of them.
+gel holds, also strips placed but not added. Open it on the finished
+gel, below the pipe that builds it, so it starts from the current
+placements and shows the strips as the figure draws them. "Copy code"
+prints all placements.
+
+Geometry the script gives in \code{\link[=add_strip]{add_strip()}} (\code{file}, \code{from} and \code{to},
+\code{span}, \code{lane_borders}) is shown but can't be changed here, and isn't
+printed: \code{\link[=add_strip]{add_strip()}} would override any change on the next run. Such a
+line is drawn faintly, without handles, and labelled "set in
+add_strip()"; dividers given there can't be dragged. To edit it here,
+remove it from \code{\link[=add_strip]{add_strip()}}.
 \itemize{
 \item \strong{Line tool}: click the outer edge of the first band (on the left),
 then the outer edge of the last band (on the right). Each line becomes
 one strip; the box shows the region that will be cut out, divided into
 lanes. Drag a lane divider where it doesn't sit between the lanes; the
-placement then gets \code{borders}. Dividers of the first strip are taken
+placement then gets \code{lane_borders}. Dividers of the first strip are taken
 over by later strips and place the lane labels, so fix them there
 first. Instead of two clicks, you can also drag from one edge to the
 other. Drag the end of a line to move it, or click it and then click
 where it should go. A line runs from the first to the last lane; if the
 outer lanes have no band to click on (ladder lanes, for example), give
-\code{span} in \code{\link[=add_strip]{add_strip()}}. The height and all other settings of a strip
+\code{span} in \code{\link[=place_strip]{place_strip()}}. The height and all other settings of a strip
 stay in the code.
-\item \strong{Keys of strips}: a new line gets the file name as key, then "RFP 2",
-"RFP 3". Right after a line is drawn, the field "Strip key" has the
+\item \strong{Keys of strips}: a new line gets the \code{membrane} of its image as key
+(else the file name), then "RFP_2", "RFP_3": rename it to something
+meaningful, such as "Vinculin_Bok". Right after a line is drawn, the field "Strip key" has the
 cursor with the key selected: type to replace it and press Enter (or
 click elsewhere); Esc keeps the old key. Select a line end to rename its strip later. Keys
 are unique. The script adds strips by key, so its \code{\link[=add_strip]{add_strip()}} calls
@@ -80,7 +91,7 @@ select it. Changing the ladder or the first size applies to the marks
 of the image shown.
 \item \strong{Band labels tool}: click on each band that gets its own label, for
 strips with several labels (see \code{\link[=place_band_labels]{place_band_labels()}}). The labels
-themselves are given in the code, top to bottom (\code{add_strip(label = )}).
+themselves are given in the code, top to bottom (\code{add_strip(bands = )}).
 Drag a mark to move it, click it to select it.
 \item \strong{Keys}, for the selected line end or mark: the arrow keys move it by
 one pixel, Backspace (or Delete) deletes the line or the mark, Esc
@@ -103,21 +114,51 @@ image keeps its own range. It only changes the display in the gadget
 and never reaches the figure (see \code{\link[=adjust_exposure]{adjust_exposure()}} for that).
 }
 }
+\section{A script with a workspace}{
+ Start the script with an empty
+workspace, call it in the pipe right after \code{\link[=tidygel]{tidygel()}}, and open the
+gadget below the pipe, on the finished gel:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{my_workspace <- function(x) x
+
+gel <- tidygel(images, lanes = 13) |>
+  my_workspace() |>
+  add_strip("RFP")
+
+# edit_workspace(gel)
+}\if{html}{\out{</div>}}
+
+The first "Copy code" replaces the empty function, and every later one
+the function before it: the script runs the same way the first time
+and every time after. On a gel without placements, "Copy code" also
+says where the code goes.
+
+\verb{place_*()} calls edited by hand in the function are kept: the gadget
+reads the gel, so the next "Copy code" prints them back. Comments and
+other code inside the function are not.
+
+\strong{Several figures in one script} each need their own workspace
+function, or the second paste replaces the first: give it with \code{name},
+\code{edit_workspace(gel2, name = "my_workspace_2")}. When a gel without
+placements is edited while the script's \code{my_workspace()} already places
+strips, "Copy code" warns about this.
+}
+
 \examples{
 \dontrun{
-gel <- read_gels("blots") |>
-  tidygel(n_lanes = 5)
+# the script, the first time: an empty workspace
+my_workspace <- function(x) x
 
-# first time: "Copy code" prints apply_workspace(); paste it into the script
-edit_workspace(gel)
-
-# the script
 gel <- read_gels("blots") |>
-  tidygel(n_lanes = 5) |>
-  apply_workspace() |>
+  tidygel(lanes = 5) |>
+  my_workspace() |>
   add_strip("pStat1", height = 2)
 
-# correct it later: paste the new function over the old one
+# "Copy code" prints my_workspace(): paste it over the empty one, run the
+# script again, and edit it again here whenever needed
 # edit_workspace(gel)
+
+# a second figure in the same script gets its own workspace
+# edit_workspace(gel2, name = "my_workspace_2")
 }
 }

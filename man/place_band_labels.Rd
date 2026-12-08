@@ -24,14 +24,14 @@ the earlier ones for that image.
 Marks bands on an image, so that a strip can have several labels, each
 pointing at its band: for example the phosphorylated and the total
 protein, two isoforms, or a nonspecific band. Give the texts in
-\code{\link[=add_strip]{add_strip()}} as a vector, from top to bottom:
-\code{add_strip("Stat1", label = c("pSTAT1", "STAT1"))}. The marks only say
-where the bands are.
+\code{\link[=add_strip]{add_strip()}} as \code{bands}, from top to bottom as shown in the figure:
+\code{add_strip("Stat1", bands = c("pSTAT1", "STAT1"))}. The marks only say
+where the bands are; the texts are a decision about the figure.
 }
 \details{
 Click the bands with the "Band labels" tool of \code{\link[=edit_workspace]{edit_workspace()}}, which
-prints the \code{place_band_labels()} calls. In code, a strip has one label,
-centred; several labels need band marks.
+prints the \code{place_band_labels()} calls, or type them. The marks are
+drawn with every strip they fall in; there is no \code{add_} verb for them.
 
 Marks belong to the image they were clicked on (unlike ladder marks, they
 are not shared by the images of a membrane: channels show different
@@ -43,6 +43,6 @@ the band itself: in a tilted strip, the height changes along the line.
 \dontrun{
 gel |>
   place_band_labels(file = "Stat1.tif", x = c(0.3, 0.3), y = c(0.585, 0.605)) |>
-  add_strip("Stat1", label = c("pSTAT1", "STAT1"))
+  add_strip("Stat1", bands = c("pSTAT1", "STAT1"))
 }
 }

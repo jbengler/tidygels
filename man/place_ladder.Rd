@@ -2,7 +2,6 @@
 % Please edit documentation in R/ladders.R
 \name{place_ladder}
 \alias{place_ladder}
-\alias{add_ladder}
 \title{Place size markers from a ladder}
 \usage{
 place_ladder(
@@ -13,18 +12,8 @@ place_ladder(
   sizes = NULL,
   ladder = NULL,
   anchor = NULL,
-  channel = NULL
-)
-
-add_ladder(
-  gel,
-  file,
-  x,
-  y,
-  sizes = NULL,
-  ladder = NULL,
-  anchor = NULL,
-  channel = NULL
+  channel = NULL,
+  membrane = NULL
 )
 }
 \arguments{
@@ -44,6 +33,10 @@ is marked but not labelled.}
 \item{anchor}{Size of the first band, when \code{sizes} is not given.}
 
 \item{channel}{The channel, for a file that holds several images.}
+
+\item{membrane}{The membrane whose strips show the marks, as in the
+\code{membrane} column (or the file name without extension, for a file that
+is its own membrane). By default the membrane of \code{file}.}
 }
 \value{
 The gel with the ladder placed. New marks for an image replace
@@ -55,9 +48,10 @@ Marks the bands of a ladder (molecular weight or DNA size marker) on an
 image. The marks belong to the membrane, not to a strip: every strip cut
 from an image of the same membrane shows the marks that fall inside it, as
 ticks with sizes on its left side. Click the bands with the Ladder tool of
-\code{\link[=edit_workspace]{edit_workspace()}}, which prints the \code{place_ladder()} calls; type them
-with \code{add_ladder()} (the same verb, for marks typed in code). Choose the
-sizes shown, or hide the marks, with \code{\link[=adjust_ladder]{adjust_ladder()}}.
+\code{\link[=edit_workspace]{edit_workspace()}}, which prints the \code{place_ladder()} calls, or type
+them. The marks are drawn with the strips; there is no \code{add_} verb for
+them. Choose the sizes shown, or hide the marks, with \code{\link[=adjust_ladder]{adjust_ladder()}},
+or leave them out of one strip with \code{add_strip(ladder = FALSE)}.
 }
 \details{
 Sizes are either given directly with \code{sizes}, or taken from a ladder of
@@ -81,6 +75,11 @@ When the gel is drawn, two ladders of one membrane from different
 catalogue entries are an error, and the same size marked far apart on
 two images of the membrane gives a warning: both usually mean a wrong
 \code{membrane}.
+
+\code{membrane} links the marks to another membrane than the image's own,
+when the \code{membrane} column can't say it: \code{place_ladder(file = "white.tif", membrane = "Bak", ...)} shows them on strips from images
+of membrane \code{"Bak"}. Images must show the same field of view: positions
+are relative to the image.
 }
 
 \examples{

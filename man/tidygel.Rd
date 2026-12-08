@@ -4,7 +4,7 @@
 \alias{tidygel}
 \title{Start a gel figure}
 \usage{
-tidygel(images, n_lanes)
+tidygel(images, lanes)
 }
 \arguments{
 \item{images}{A data frame of images from \code{\link[=read_gels]{read_gels()}}. Images are
@@ -12,9 +12,19 @@ referred to by their file name. Images with the same \code{membrane} share
 their ladder marks (see \code{\link[=read_gels]{read_gels()}}); without this column, every
 file is its own membrane.}
 
-\item{n_lanes}{Number of lanes on the membranes, counting all lanes the
-strips run across, including ladder lanes and lanes to be left out of
-the figure with \code{\link[=remove_lanes]{remove_lanes()}}.}
+\item{lanes}{The lanes of the membranes, counting all lanes the strips
+run across, including ladder lanes and lanes to be left out of the
+figure with \code{\link[=remove_lanes]{remove_lanes()}}. One of:
+\itemize{
+\item a number: that many lanes, without labels (label them later with
+\code{\link[=label_lanes]{label_lanes()}});
+\item a character vector: one label per lane;
+\item a data frame: one row per lane and one column per header level, from
+top to bottom (see \code{\link[=label_lanes]{label_lanes()}}).
+}
+
+The number of lanes is fixed from here on: \code{\link[=edit_workspace]{edit_workspace()}} draws the
+lane dividers from it, and \code{\link[=label_lanes]{label_lanes()}} can only replace the labels.}
 }
 \value{
 A \code{tidygel} object.
@@ -32,17 +42,20 @@ dividers place the lane labels (see \code{\link[=add_strip]{add_strip()}}).
 }
 \examples{
 \dontrun{
-# pasted from edit_workspace(gel)
-apply_workspace <- function(x) {
+# Workspace from edit_workspace(gel, name = "my_workspace")
+my_workspace <- function(x) {
   x |>
     place_strip("pStat1", file = "pStat1.tif",
                 from = c(0.12, 0.43), to = c(0.88, 0.45))
 }
 
 read_gels("blots") |>
-  tidygel(n_lanes = 5) |>
-  apply_workspace() |>
-  label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
+  tidygel(lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
+  my_workspace() |>
   add_strip("pStat1")
+
+# lanes counted only, labelled later
+read_gels("blots") |>
+  tidygel(lanes = 5)
 }
 }

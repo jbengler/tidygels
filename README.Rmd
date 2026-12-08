@@ -83,11 +83,11 @@ gadget needs the shiny and miniUI packages.
 
 1. Read the images with `read_gels()` and say which show the same
    membrane.
-2. Start a gel with `tidygel()` and the number of lanes, and label the
-   lanes with `label_lanes()`.
+2. Start a gel with `tidygel()` and its lanes: their number, or their
+   labels.
 3. Place the strips, fit the lane dividers and mark the ladders with the
    mouse in `edit_workspace()`. It returns where you clicked as code: a
-   function, `apply_workspace()`, that you paste into the script and call
+   function, `my_workspace()`, that you paste into the script and call
    in the pipe.
 4. Add the strips by key with `add_strip()`, adjust heights, labels and
    exposure in the code, and check the result by printing the gel.
@@ -112,7 +112,6 @@ fluorescent scan gives one row per channel.
 library(tidygels)
 
 images <- read_gels("demo_images/WB4")
-images$file <- basename(images$filepath)
 images[c("file", "channel", "width", "height", "max_value")]
 ```
 
@@ -126,22 +125,28 @@ rename raw files that repeat a name in another folder.
 
 Images of the same membrane in the same position share the column
 `membrane`. Their ladder marks are pooled: a band marked on one image shows
-on strips from all of them. `membrane` defaults to the file name without
-extension, so the channels of one file are one membrane; separate files
-need to be joined, by matching on their names (never on the row order).
-Here the white-light images (`V_...`) of RFP and pStat1 show their
-membranes unmoved, so each joins its signal image:
+on strips from all of them. `membrane` is `NA` by default: each file is its
+own membrane, and the channels of one file are one membrane. Separate files
+are joined by matching on their names (never on the row order). Here the
+white-light images (`V_...`) of RFP and pStat1 show their membranes
+unmoved, so each joins its signal image:
 
 ```{r membranes}
-images$membrane <- sub(".*_(RFP|Vinculin|pStat1|Stat1)_.*", "\\1", images$file)
+images$membrane <- regmatches(images$file, regexpr("RFP|Vinculin|pStat1|Stat1", images$file))
 images[c("file", "membrane")]
 ```
+
+(With stringr: `mutate(images, membrane = str_extract(file, "RFP|Vinculin|pStat1|Stat1"))`;
+a file that matches nothing stays `NA`, its own membrane.) The membrane also
+names the strips: it is the default title of a strip in the figure, and the
+gadget proposes it as the key of a new strip.
 
 ### 2. Start a gel
 
 A gel is one column of strips that share one set of lanes. Start it with
-the number of lanes on the membrane, and label them with `label_lanes()`:
-a character vector, or a data frame with one column per header level. In
+its lanes: their number, or their labels as a character vector or a data
+frame with one column per header level (to replace the labels later, use
+`label_lanes()`). In
 all levels but the last, neighbouring lanes with the same label are joined
 to one group label. A lane that is `NA` in all levels is a ladder lane: it
 stays in the strips but gets no header.
@@ -155,19 +160,27 @@ lanes <- data.frame(
   group  = c(rep("group A", 6), NA, rep("group B", 6)),
   sample = c(1:6, NA, 1:6)
 )
-gel <- tidygel(images, n_lanes = 13) |>
-  label_lanes(lanes)
+gel <- tidygel(images, lanes = lanes)
 ```
 
 ### 3. Place the strips
 
 Where the strips, the ladder marks and the band marks are on the images is
-the *workspace*: the decisions made by hand. `edit_workspace()` opens a
-gadget on the gel:
+the *workspace*: the decisions made by hand. It lives in the script as a
+function. Start with an empty one, call it in the pipe right after
+`tidygel()`, and open the gadget on the gel below the pipe:
 
 ```{r draw, eval = FALSE}
+my_workspace <- function(x) x
+
+gel <- tidygel(images, lanes = lanes) |>
+  my_workspace()
+
 edit_workspace(gel)
 ```
+
+The script then runs the same way the first time and every time after:
+each "Copy code" replaces the function before it, the empty one included.
 
 The gadget shows the original images. Pick the membrane in the list at the
 top and switch between its images (channels, white light) with the
@@ -189,9 +202,10 @@ shown is written above it. There are three tools:
 - **Band labels**: click on each band that gets its own label, for a strip
   that shows two proteins (phospho and total, two isoforms). The texts come
   from the code (see below).
-- **Strip keys**: a new strip gets the file name as its key. Right after
-  drawing, the key is selected in the field "Strip key": just type the new
-  one (here "RFP", "Vinculin", ...) and press Enter; Esc keeps the old one. To rename a strip
+- **Strip keys**: a new strip gets the membrane of its image as its key
+  (else the file name), then "RFP_2" for a second one. Right after
+  drawing, the key is selected in the field "Strip key": type a meaningful
+  one (such as "Vinculin_Bok") and press Enter; Esc keeps the old one. To rename a strip
   later, select a line end. The script adds strips by key.
 - **Keys** act on the selected line end or mark: the arrow keys move it by
   a pixel, Backspace deletes it, Esc deselects. For a band that is faint,
@@ -205,20 +219,22 @@ When you click **Copy code**, the gadget prints the workspace as a function
 and copies it to the clipboard:
 
 ```{r draw-output, eval = FALSE}
-#> ✔ Copied apply_workspace() to the clipboard.
+#> ✔ Copied my_workspace() to the clipboard.
+#> ℹ First workspace of this gel: paste it over `my_workspace <- function(x) x` at the top of the script (or above the pipe),
+#>   and call it in the pipe right after `tidygel()`: `tidygel(images, lanes = ...) |> my_workspace() |> add_strip(...)`.
 ```
 
-Paste it into the script, at the top or in a file of its own that the
-script `source()`s:
+Paste it over the empty function, at the top of the script or in a file
+of its own that the script `source()`s:
 
 ```{r workspace}
-# pasted from edit_workspace(gel)
-apply_workspace <- function(x) {
+# Workspace from edit_workspace(gel, name = "my_workspace")
+my_workspace <- function(x) {
   x |>
     place_strip("RFP", file = "20240116_Increment_RFP_10sed_HighR_Gel1_5.tif",
                 from = c(0.1802, 0.6714), to = c(0.7845, 0.6069),
-                borders = c(0.0791, 0.1581, 0.2372, 0.3162, 0.3953, 0.4743, 0.5257,
-                            0.6047, 0.6838, 0.7628, 0.8419, 0.9209)) |>
+                lane_borders = c(0.0791, 0.1581, 0.2372, 0.3162, 0.3953, 0.4743, 0.5257,
+                                 0.6047, 0.6838, 0.7628, 0.8419, 0.9209)) |>
     place_strip("Vinculin", file = "20240116_Increment_Vinculin_10sed_HighR_Gel1_3.tif",
                 from = c(0.2403, 0.6917), to = c(0.8316, 0.6855)) |>
     place_strip("pStat1", file = "20240116_Presision_pStat1_5min_Standard_Gel1.tif",
@@ -236,15 +252,24 @@ apply_workspace <- function(x) {
 The `place_*()` functions only record positions; `add_strip()` adds a
 placed strip to the gel by its key. Everything the figure shows stays in
 the script: which strips and in which order, heights, labels, lanes,
-exposure. The gel's print method lists what is placed but not added.
+exposure. Printing the gel lists its membranes, files and strips: which
+are added and which only placed, and the ladder sizes and band marks each
+added strip found.
 
 To correct the lines later, call `edit_workspace()` on the finished gel:
 it shows every placement the gel holds, and "Copy code" prints the whole
-function again, to paste over the old one. Name variants with `name`
-(`edit_workspace(gel, name = "apply_wsp_v2")`) to compare them. Cancel
+function again, to paste over the old one. Each figure of a script needs
+its own workspace function, or the second paste replaces the first: give
+it with `name` (`edit_workspace(gel2, name = "my_workspace_2")`), which
+also names variants to compare. "Copy code" warns when a new gel's code
+would replace a `my_workspace()` that already places strips. Cancel
 prints "No changes". The gadget never changes the gel and writes no file.
-Geometry given in `add_strip()` (`from`, `to`, `span`, `borders`) wins over
-the placement, and the gadget shows and prints it as it is used.
+Geometry given in `add_strip()` (`file`, `from` and `to`, `span`,
+`lane_borders`) overrides the placement for that strip only, argument by
+argument, like a layer's `aes()` in ggplot2; the placement itself never
+changes, so several figures can share one workspace. The gadget shows such
+geometry faintly, without handles, and doesn't print it: remove it from
+`add_strip()` to edit it in the gadget.
 
 ### 4. Adjust and check
 
@@ -255,7 +280,7 @@ dividers divide it into lanes. The RFP strip below lies at an angle of about
 
 **Lanes come from the first strip.** Its dividers place the lane labels and
 the group lines, and later strips take them over unless they have their own
-`borders`. Here the ladder between the two groups sits in a narrower gap, and
+`lane_borders`. Here the ladder between the two groups sits in a narrower gap, and
 the RFP strip's dividers say so. Strips are never stretched: each is scaled
 as a whole to the width of the figure, and a warning tells you if a strip's
 lanes are off from the first strip's by more than a quarter of a lane.
@@ -264,36 +289,36 @@ Click the outer edges of bands, not of empty lanes. Here the first lane of
 the membrane is a ladder lane without a band in most strips, so the gel
 starts at the first sample, and the lines run from the band in the first
 sample lane to the band in the last. To keep such a lane, count it in
-`n_lanes` and say which lanes the line runs between with `span`, for example
-`add_strip("RFP", span = c(2, 14))`: lane 1 is then added on the left, as
+`lanes` and say which lanes the line runs between with `span`, for example
+`place_strip("RFP", span = c(2, 14))`: lane 1 is then added on the left, as
 wide as an average lane, and the span is printed with the placement the
 next time you edit the workspace. A line drawn from right to left rotates the strip by 180 degrees, for
 a membrane that was scanned upside down.
 
 The height is given in lanes: `height = 2` makes a strip twice as tall as an
 average lane is wide. Use `above` and `below` when the bands are not centred in the
-region you want to show. Every strip is labelled with its key on the
-right; change it with `label`. A thin black line frames each strip; turn it
+region you want to show. Every strip is labelled on the right with the
+membrane of its image, else its key; change it with `label`. A thin black line frames each strip; turn it
 off with `tidygels_options(border = FALSE)`.
 
 **Several labels per strip.** The Stat1 antibody detects two isoforms, a
 doublet in every lane. Both bands were marked with the Band labels tool, and the
-labels are given from top to bottom. Each label points at its band; bands
+labels are given in `bands`, from top to bottom. Each label points at its band; bands
 this close get a stepped pointer, so the labels don't overlap. The number
 of labels must match the marked bands in the strip.
 
 The ladder marks were clicked on the pStat1 image, where the prestained
 marker is visible. They come from the workspace and appear on every
-strip cut from that membrane. (The sizes are for illustration.)
+strip cut from that membrane; `add_strip(ladder = FALSE)` leaves them out
+of one strip. (The sizes are for illustration.)
 
 ```{r gel}
-gel <- tidygel(images, n_lanes = 13) |>
-  apply_workspace() |>
-  label_lanes(lanes) |>
+gel <- tidygel(images, lanes = lanes) |>
+  my_workspace() |>
   add_strip("RFP") |>
   add_strip("Vinculin", height = 0.7) |>
   add_strip("pStat1", height = 1.6) |>
-  add_strip("Stat1", label = c("STAT1α", "STAT1β"))
+  add_strip("Stat1", bands = c("STAT1α", "STAT1β"))
 
 gel
 ```
@@ -304,7 +329,7 @@ exposure. Ladder lanes are not counted.
 
 The Vinculin strip takes over the RFP strip's dividers. Its gap in the
 middle is a little wider, so in the gadget the lanes of the second group
-sit slightly off the dividers. Giving it its own `borders` would fit them, but it stays as it
+sit slightly off the dividers. Giving it its own `lane_borders` would fit them, but it stays as it
 is in the figure: strips are never stretched.
 
 **Exposure.** The display range is linear and applies to the whole strip.
@@ -410,7 +435,9 @@ visible. A prestained ladder may show some bands in the red and others in
 the green channel of a fluorescent scan, and the marker of a
 chemiluminescence blot is often only visible in the white-light image. The
 gadget prints a `place_ladder()` call per image (positions for
-illustration); type marks in code with `add_ladder()`, the same verb:
+illustration), or type them; marks have no `add_` verb, they are drawn with
+the strips. When the `membrane` column can't link an image to a membrane,
+`place_ladder(membrane = )` does:
 
 ```{r white-light, eval = FALSE}
 gel |>

@@ -3,13 +3,13 @@
 #' Marks bands on an image, so that a strip can have several labels, each
 #' pointing at its band: for example the phosphorylated and the total
 #' protein, two isoforms, or a nonspecific band. Give the texts in
-#' [add_strip()] as a vector, from top to bottom:
-#' `add_strip("Stat1", label = c("pSTAT1", "STAT1"))`. The marks only say
-#' where the bands are.
+#' [add_strip()] as `bands`, from top to bottom as shown in the figure:
+#' `add_strip("Stat1", bands = c("pSTAT1", "STAT1"))`. The marks only say
+#' where the bands are; the texts are a decision about the figure.
 #'
 #' Click the bands with the "Band labels" tool of [edit_workspace()], which
-#' prints the `place_band_labels()` calls. In code, a strip has one label,
-#' centred; several labels need band marks.
+#' prints the `place_band_labels()` calls, or type them. The marks are
+#' drawn with every strip they fall in; there is no `add_` verb for them.
 #'
 #' Marks belong to the image they were clicked on (unlike ladder marks, they
 #' are not shared by the images of a membrane: channels show different
@@ -29,7 +29,7 @@
 #' \dontrun{
 #' gel |>
 #'   place_band_labels(file = "Stat1.tif", x = c(0.3, 0.3), y = c(0.585, 0.605)) |>
-#'   add_strip("Stat1", label = c("pSTAT1", "STAT1"))
+#'   add_strip("Stat1", bands = c("pSTAT1", "STAT1"))
 #' }
 #' @export
 place_band_labels <- function(gel, file, x, y, channel = NULL) {
@@ -71,12 +71,12 @@ strip_bands <- function(gel, strip, bands = gel$bands) {
 # target the band's position from the top (0 to 1), or NA for one label
 # centred on a strip without marks. Errors if they don't match.
 strip_labels <- function(gel, strip, call = rlang::caller_env()) {
-  label <- strip$label
+  label <- strip$bands %||% strip$label
   pos <- strip_bands(gel, strip)
   if (length(pos) == 0) {
     if (length(label) > 1) {
       cli::cli_abort(c(
-        "Strip {.val {strip_id(strip)}} has {length(label)} labels, but no band marks.",
+        "Strip {.val {strip_id(strip)}} has {length(label)} {.arg bands}, but no band marks.",
         "i" = "Mark its bands with the Band labels tool of {.fn edit_workspace} (or {.fn place_band_labels}), one per label."
       ), call = call)
     }
@@ -86,9 +86,12 @@ strip_labels <- function(gel, strip, call = rlang::caller_env()) {
     return(list(text = label, target = NA_real_))
   }
   if (length(label) != length(pos)) {
+    all_marks <- Filter(function(b) identical(b$image, strip$image), gel$bands)
+    outside <- if (length(all_marks) > 0) length(all_marks[[1]]$y) - length(pos) else 0
     cli::cli_abort(c(
-      "Strip {.val {strip_id(strip)}} has {length(label)} label{?s}, but {length(pos)} band mark{?s}.",
-      "i" = "Give one label per marked band, from top to bottom ({.code NA} for a band without a label)."
+      "Strip {.val {strip_id(strip)}} has {length(label)} label{?s} in {.arg bands}, but {length(pos)} band mark{?s}.",
+      "i" = "Give one label per marked band, from top to bottom as shown in the figure ({.code NA} for a band without a label).",
+      "i" = if (outside > 0) "{outside} mark{?s} of its image lie{?s/} outside the strip; increase {.arg height} (or {.arg above}, {.arg below}) to include {?it/them}."
     ), call = call)
   }
   keep <- !is.na(label)

@@ -727,6 +727,231 @@ returns an empty `workspace_code`).
   copies would have masked each other.
 - The cross-package conventions are in `tidygenerics/dev/conventions.md`.
 
+## API review (2026-12-08; implemented 2026-12-08)
+
+A review of two analysis scripts (WB4 with `apply_workspace()`, WB5 with
+all geometry typed in `add_strip()`) after the workspace redesign. Where
+it changes the Workspaces section above, it says so; the remaining
+conflicts are listed at the end.
+
+### One rule for `place_` and `add_`
+
+**Decided by looking at the image → `place_`. Decided by looking at the
+figure → `add_`.** `place_*()` only stores and never draws.
+
+- **Both stay.** No one is forced to write `place_` then `add_`: users
+  without the gadget write one `add_strip("RFP", file =, from =, to =)`.
+- **`add_` writes to the figure, never to the placements.** Geometry in
+  `add_*()` is a local override, like a layer's `aes()` over the plot's in
+  ggplot2: `add_strip()` stores the strip it draws (placement plus
+  overrides, which rendering and `save_source_data()` use), but the stored
+  placement stays as it was. Changes "pipe order decides" and "`add_x()`
+  arguments overwrite a placement by pipe order" above (settled
+  2026-12-08). Several figures can share one `apply_workspace()` without
+  changing each other's placements; `print(gel)` still lists overrides by
+  comparing drawn strips with their placements.
+- **Merged per argument, some arguments only together**: `lane_borders`
+  alone overrides cleanly; `from` without `to` is an error.
+- **No message on an override** (ggplot2 gives none either).
+- **Marks are drawn with their parent and have no `add_`.** Ladder and
+  band marks belong to a strip's image or membrane and are drawn when the
+  strip is added; a strip can drop its ladder with `add_strip(ladder =
+  FALSE)`, next to the gel-wide `adjust_ladder(show = FALSE)`. Since
+  `place_ladder()` and `place_band_labels()` already show their marks, an
+  `add_` would save no call, and storing typed marks would break the rule
+  above: **`add_ladder()` and `add_band_labels()` are dropped** (back to
+  "No `add_band_labels()`" above; replaces "every `place_x()` has an
+  `add_x()`" and "`add_ladder()` comes back for marks typed in code").
+  Users without the gadget type `place_ladder()` directly.
+- **In the gadget, geometry from `add_` is shown but locked.** The gadget
+  edits placements; `add_` owns its own arguments; each sees but never
+  changes the other's.
+  - Drawn faintly with a lock and the note "set in `add_strip()`; remove
+    it there to edit here". Editing it would be undone on the next run,
+    since `add_strip()` runs after `apply_workspace()`; hiding it would
+    leave a WB5-style script with an empty gadget and lose the first
+    strip's dividers that later strips inherit.
+  - Locked per argument, along the merge groups: with only `lane_borders`
+    in `add_strip()`, the line stays editable and only the dividers are
+    locked.
+  - **Not printed by "Copy code"**: it is not a placement, and printing
+    it would make one that `add_strip()` always overrides. Replaces "A
+    placement the script overrides … comes back as the overridden
+    geometry: what you see is what you get" above.
+  - Its key counts as taken, so the gadget can't make a second strip with
+    that key that would never be drawn.
+  - Moving to the gadget: delete the geometry from `add_strip()` and draw
+    the line. No "convert to placement" button unless asked for.
+- **When to split at all** (for all packages): `place_` / `add_` only when
+  (a) the geometry comes from a gadget or is reused across figures and
+  (b) showing it is a real per-figure choice. Only (a): `place_` it and
+  let the parent draw it. Neither: `add_` only. tidycyto's gates stay
+  `add_gate()` only (a gate is analysis; hide one with a display argument,
+  never a `place_gate()`). tidymontage: crop and zoom centres are drawn by
+  their panel and need no `add_` of their own.
+
+### Which arguments go where (tidygels)
+
+| `place_strip()` (image) | `add_strip()` (figure) |
+|---|---|
+| `file`, `channel`, `from`, `to`, `span`, `lane_borders` | `height`, `above`, `below`, `label`, `bands`, `ladder`, other display settings |
+
+`height` and friends set what is cut out too, but they are in mm on the
+figure and judged there; the gadget draws no top or bottom edge for that
+reason. The gadget's "Copy code" writes geometry only (already the case).
+
+### Linking marks: file for band labels, membrane for ladders
+
+| Element | Belongs to | Found by |
+|---|---|---|
+| Strip | a crop of one image | its key |
+| Band marks | the signal in one image | file |
+| Ladder marks | the membrane (all its images, the white-light one too) | membrane |
+
+- Not by strip key: WB5 crops one Vinculin image twice, and both crops
+  share its ladder and band marks.
+- Ladder marks are already pooled per membrane (`membrane_marks()`); new:
+  `place_ladder(membrane = )` overrides the lookup when the column is
+  missing or wrong. **No size check** (settled 2026-12-08): positions are
+  relative to the image, so resolutions may differ; what matters is the
+  field of view, and images of one membrane whose aspect ratios differ by
+  more than 2 % give a warning, as before, also for `place_ladder(membrane
+  = )`. A reprobe imaged on another day may be shifted, which can't be
+  detected: say so in the docs.
+- `print(gel)` shows the tree: membrane → files → strips, with the ladder
+  and band marks each strip found.
+
+### Files and the `membrane` column
+
+- Placements keep `file =`: one membrane has several images (exposures,
+  white light), so the file is needed anyway, and file names are exact,
+  greppable and readable. No partial matching; **a missing file's error
+  names the closest file names** (fuzzy match), for renamed raw files.
+- `membrane` is an optional column with a fixed name (no argument), a
+  character or factor; missing or `NA` means each file is its own
+  membrane (the file stem, as now). It is used for the ladder lookup,
+  default keys in the gadget, grouping in the image picker and the print
+  tree; no figure needs it.
+- Examples build it with `str_extract(file, "RFP|Vinculin|pStat1|Stat1")`,
+  not `sub(".*_(...)_.*", "\\1", file)`, which returns the whole file name
+  when nothing matches. No parser in `read_gels()`.
+
+### Keys and titles
+
+- **A repeated `place_strip()` key updates the placement**, argument by
+  argument, as decided above ("Keyed"): a new `apply_workspace()` pasted
+  next to an old one still gives the new geometry. The same groups as for
+  overrides apply (`from` and `to` together). `add_strip()` with one key
+  twice in a figure is allowed: it stores nothing.
+- **The gadget proposes the membrane value as key**, then `_2` (was: the
+  file stem, then " 2"); the field stays editable, and the docs encourage
+  meaningful keys (`Vinculin_Bak`, `Vinculin_Bok`).
+- **Key and title are separate.** The key is the handle in
+  `add_strip("Vinculin_Bok")`; the title is shown next to the strip and
+  defaults to the strip's `membrane`, then the key, so `Vinculin_Bok`
+  shows "Vinculin".
+- **`label =` becomes the strip's title; the band-label texts move to
+  `bands =`** (`add_strip("Stat1", bands = c("pSTAT1", "STAT1"))`). This
+  matches the split: band positions from `place_band_labels()`, texts a
+  figure decision.
+- An unknown key in `add_strip()` is an error naming the keys that exist
+  and the closest one (a rename in the gadget costs one clear error).
+
+### Coordinates
+
+- **One object → named points; repeated objects → parallel vectors.** A
+  strip is one directed segment: `from = c(x, y), to = c(x, y)` (`from` =
+  lane-1 end). Ladder and band marks are sets: `x`, `y` (and `sizes`)
+  line up index by index.
+- Across the packages, one system for image-anchored geometry: fractions
+  of width and height, origin top left, y downwards; documented once and
+  linked from every `place_` help page. tidymontage: a single centre is
+  `center = c(x, y)`; repeated arrows are parallel vectors. tidycyto's
+  gates stay in data units.
+- **`borders` becomes `lane_borders`**: positions along the strip (0 =
+  `from`, 1 = `to`), the inner borders, so n_lanes − 1 of them (or one
+  less than the lanes in `span`); checked for length, increasing, inside
+  (0, 1).
+- Four decimals in generated code (about 0.4 px on a 4000 px image).
+
+### Lanes
+
+- **`tidygel(images, lanes = )` replaces `n_lanes`**, taking
+  - a number: that many unlabelled lanes (as now);
+  - a data frame: `nrow()` lanes, labelled, one label row per column, top
+    to bottom;
+  - a character vector: one label row.
+
+  The lane count is still fixed when the gel is made, so the gadget can
+  draw the dividers. No `n_lanes` alias (nothing is released).
+- **`label_lanes()` stays** (name checked: content, next to
+  `adjust_lane_labels()` for the look), for replacing labels; it can't
+  change the count and errors on a mismatch, as now.
+- Document that an all-`NA` row (a spacer lane, WB4) is a blank lane and
+  counts.
+
+### Workspace name and the first run (decided and implemented 2026-12-08)
+
+- **The default name is `my_workspace`** (was `apply_workspace`): `my_`
+  says the function belongs to the user; `apply_` sounded like a package
+  verb. The same name in all three packages: clashes come from several
+  figures in one script, not from packages, and are handled by `name =`
+  (`edit_workspace(gel2, name = "my_workspace_2")`).
+- **Scripts start from a template**: `my_workspace <- function(x) x` at the
+  top, `my_workspace() |>` right after `tidygel()`, and `#
+  edit_workspace(gel)` below the pipe, on the finished gel. The first run
+  then works like every later one: each paste replaces the function before
+  it, the empty one included. Shown in the help page, the README, and by
+  `print()` of a gel without placements.
+- **No exported placeholder**: a package `my_workspace()` would be masked by
+  the pasted one, but a missing definition would then fail silently (an
+  empty workspace, then "No strip placed"), the `my_` name would lie, and
+  the script wouldn't read on its own.
+- **First-run hint**: "Copy code" on a gel without placements says where
+  the code goes and how the pipe calls it. If the calling environment
+  already has a `my_workspace()` (by `name`) that is not the empty
+  template, it warns that pasting would replace another figure's
+  workspace and suggests `my_workspace_2`.
+- Rejected: a workspace *object* applied by a package
+  `apply_workspace(gel, wsp)` (type checks, reuse across gels, data to
+  compute on), for costs that outweigh what the scripts need: a class and
+  shared generic again, less readable hand-typed placements, two objects
+  to keep track of, and the same first-run bump. If it ever comes back,
+  as `workspace() |> place_*()`, with the verbs working on both classes.
+
+- **One header line above the printed function** (decided and implemented
+  2026-12-08): `# Workspace from edit_workspace(gel2, name =
+  "my_workspace_2")`, with the variable the gadget was opened on (`gel`
+  for an expression) and always `name =`. It says which gel the function
+  belongs to and is the command to reopen it. No "do not edit" (hand-edited
+  `place_*()` calls survive: the gadget reads the gel), no end marker (the
+  closing brace ends it; markers drift when pasted over partly), no date or
+  version (an unchanged workspace gives the same code). What survives a
+  re-paste is in the help page.
+
+### Unchanged after review
+
+- Workspace round trip (`edit_workspace()`, `apply_workspace()`, paste
+  over the old function), including the default name `apply_workspace`.
+- Band marks: sorted top to bottom, count mismatch an error, `NA` skips a
+  band; plain arrows in the gadget, no numbers.
+- `sizes` typed by hand are not checked against the catalogue; no global
+  size option.
+
+### Conflicts with the Workspaces section, to settle
+
+1. ~~**Repeated key**~~: settled 2026-12-08, the earlier rule stands (a
+   repeated key updates; see Keys and titles).
+2. ~~**Override scope**~~: settled 2026-12-08, `add_` never changes the
+   placements; geometry from `add_` is locked in the gadget (see One rule).
+3. ~~**tidymontage arrows**~~: settled 2026-12-08, the earlier design
+   stands: arrows are marks, placed with `place_arrows()` and shown
+   wherever their tip falls (main panels, crops, zooms), styled or hidden
+   with `adjust_arrows(show =, size =, color =)`. It follows "marks are
+   drawn with their parent" (the image). By the same reasoning as for
+   `add_ladder()`, **`add_arrows(at =)` goes too**: it stored positions,
+   which an `add_` no longer does, and `place_arrows()` already shows them.
+
 ## Placement files (implemented, 2026-12-04; replaces the geometry folder)
 
 The gadget delivers only code, so the whole workflow is a reproducible

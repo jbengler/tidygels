@@ -18,7 +18,7 @@ test_that("band marks give a strip several labels", {
   images <- read_gels(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1,
-              label = c("pSTAT1", "STAT1"))
+              bands = c("pSTAT1", "STAT1"))
   # the strip is referred to by its key
   expect_equal(tidygels:::strip_id(gel$strips[[1]]), "blot")
   expect_error(suppressWarnings(tidygels:::gel_gtable(gel)), "no band marks")
@@ -49,12 +49,12 @@ test_that("band marks give a strip several labels", {
 
   # NA leaves a band without a label
   skip <- gel
-  skip$strips[[1]]$label <- c("pSTAT1", NA)
+  skip$strips[[1]]$bands <- c("pSTAT1", NA)
   expect_equal(tidygels:::strip_labels(skip, skip$strips[[1]])$text, "pSTAT1")
 
   # the number of labels must match the marks
   wrong <- place_band_labels(gel, file = "blot.tif", x = 30 / 120, y = 35 / 80)
-  expect_error(suppressWarnings(tidygels:::gel_gtable(wrong)), "2 labels, but 1 band mark")
+  expect_error(suppressWarnings(tidygels:::gel_gtable(wrong)), "2 labels in `bands`, but 1 band mark")
   # one label and one mark: it points at the band
   one <- tidygel(images, 5) |>
     add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1, label = "Actin") |>
@@ -70,7 +70,7 @@ test_that("the gadget's Band labels tool adds, selects, moves and deletes marks"
   images <- read_gels(make_blot())
   gel <- tidygel(images, 5) |>
     add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1,
-              label = c("pSTAT1", "STAT1"))
+              bands = c("pSTAT1", "STAT1"))
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "bands",
                       ladder = "PageRuler Plus Prestained", anchor = "130")

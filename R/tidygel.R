@@ -13,40 +13,57 @@
 #'   referred to by their file name. Images with the same `membrane` share
 #'   their ladder marks (see [read_gels()]); without this column, every
 #'   file is its own membrane.
-#' @param n_lanes Number of lanes on the membranes, counting all lanes the
-#'   strips run across, including ladder lanes and lanes to be left out of
-#'   the figure with [remove_lanes()].
+#' @param lanes The lanes of the membranes, counting all lanes the strips
+#'   run across, including ladder lanes and lanes to be left out of the
+#'   figure with [remove_lanes()]. One of:
+#'   * a number: that many lanes, without labels (label them later with
+#'     [label_lanes()]);
+#'   * a character vector: one label per lane;
+#'   * a data frame: one row per lane and one column per header level, from
+#'     top to bottom (see [label_lanes()]).
+#'
+#'   The number of lanes is fixed from here on: [edit_workspace()] draws the
+#'   lane dividers from it, and [label_lanes()] can only replace the labels.
 #' @returns A `tidygel` object.
 #' @examples
 #' \dontrun{
-#' # pasted from edit_workspace(gel)
-#' apply_workspace <- function(x) {
+#' # Workspace from edit_workspace(gel, name = "my_workspace")
+#' my_workspace <- function(x) {
 #'   x |>
 #'     place_strip("pStat1", file = "pStat1.tif",
 #'                 from = c(0.12, 0.43), to = c(0.88, 0.45))
 #' }
 #'
 #' read_gels("blots") |>
-#'   tidygel(n_lanes = 5) |>
-#'   apply_workspace() |>
-#'   label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
+#'   tidygel(lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
+#'   my_workspace() |>
 #'   add_strip("pStat1")
+#'
+#' # lanes counted only, labelled later
+#' read_gels("blots") |>
+#'   tidygel(lanes = 5)
 #' }
 #' @export
-tidygel <- function(images, n_lanes) {
+tidygel <- function(images, lanes) {
   images <- check_images(images)
-  if (missing(n_lanes)) {
-    cli::cli_abort("{.arg n_lanes} is missing: how many lanes do the membranes have?")
+  if (missing(lanes)) {
+    cli::cli_abort(c(
+      "{.arg lanes} is missing: how many lanes do the membranes have?",
+      "i" = "Give their number, or their labels (a character vector or a data frame)."
+    ))
   }
-  if (!is.numeric(n_lanes) || length(n_lanes) != 1 || !is.finite(n_lanes) || n_lanes < 1 ||
-    n_lanes != round(n_lanes)) {
-    cli::cli_abort("{.arg n_lanes} must be a single positive whole number.")
+  if (is.numeric(lanes) && length(lanes) == 1) {
+    if (!is.finite(lanes) || lanes < 1 || lanes != round(lanes)) {
+      cli::cli_abort("{.arg lanes} must be a positive whole number, a character vector or a data frame.")
+    }
+    lanes <- tibble::tibble(lane = rep("", as.integer(lanes)))
+  } else {
+    lanes <- check_lanes(lanes, arg = "lanes")
   }
-  n_lanes <- as.integer(n_lanes)
   gel <- structure(
     list(
       images = images,
-      lanes = tibble::tibble(lane = rep("", n_lanes)),
+      lanes = lanes,
       removed = integer(),
       order = NULL,
       flipped = FALSE,
@@ -270,21 +287,26 @@ check_images <- function(images, call = rlang::caller_env()) {
   if (anyDuplicated(images[c("filepath", "channel")])) {
     cli::cli_abort("{.arg images} lists an image more than once.", call = call)
   }
-  if (!"membrane" %in% names(images)) {
-    images$membrane <- tools::file_path_sans_ext(basename(images$filepath))
-  }
-  if (anyNA(images$membrane)) {
-    cli::cli_abort("{.field membrane} must not have missing values.", call = call)
+  # file follows filepath, whatever the column says
+  images$file <- basename(images$filepath)
+  # `membrane` as given names strips (their title); `membrane_id` groups
+  # the images: NA means the file is its own membrane
+  if (!"membrane" %in% names(images)) images$membrane <- NA_character_
+  if (!(is.character(images$membrane) || is.factor(images$membrane) || all(is.na(images$membrane)))) {
+    cli::cli_abort("{.field membrane} must be a character or factor column.", call = call)
   }
   images$membrane <- as.character(images$membrane)
+  images$membrane_id <- ifelse(is.na(images$membrane),
+                               paste0(".file:", tools::file_path_sans_ext(basename(images$filepath))),
+                               images$membrane)
   images$id <- image_ids(images)
   # images of one membrane must show the same field of view
   ratio <- images$width / images$height
-  for (m in unique(images$membrane)) {
-    r <- ratio[images$membrane == m]
+  for (m in unique(images$membrane_id)) {
+    r <- ratio[images$membrane_id == m]
     if (max(r) / min(r) > 1.02) {
       cli::cli_warn(c(
-        "Images of membrane {.val {m}} have different aspect ratios.",
+        "Images of membrane {.val {membrane_name(m)}} have different aspect ratios.",
         "i" = "Ladder marks are shared by position relative to the image; check that they show the same field of view."
       ), call = call)
     }
@@ -318,8 +340,10 @@ resolve_image <- function(gel, file, channel = NULL, call = rlang::caller_env())
   }
   rows <- which(basename(im$filepath) == file)
   if (length(rows) == 0) {
+    close <- closest(file, unique(basename(im$filepath)))
     cli::cli_abort(c(
       "{.file {file}} is not one of the gel's images.",
+      "i" = if (length(close) > 0) "Did you mean {.or {.file {close}}}?",
       "i" = "Files: {.file {unique(basename(im$filepath))}}.",
       "i" = if (grepl("[/\\\\]", file)) "Give the file name without the folder."
     ), call = call)
@@ -357,16 +381,16 @@ image_ref <- function(gel, id) {
   c(list(file = basename(im$filepath)), if (several) list(channel = im$channel))
 }
 
-check_lanes <- function(lanes, call = rlang::caller_env()) {
+check_lanes <- function(lanes, arg = "labels", call = rlang::caller_env()) {
   if (is.factor(lanes) || is.numeric(lanes)) lanes <- as.character(lanes)
   if (is.character(lanes) || (is.logical(lanes) && all(is.na(lanes)))) {
     lanes <- data.frame(lane = as.character(lanes), stringsAsFactors = FALSE)
   }
   if (!is.data.frame(lanes)) {
-    cli::cli_abort("{.arg labels} must be a character vector or a data frame.", call = call)
+    cli::cli_abort("{.arg {arg}} must be a character vector or a data frame.", call = call)
   }
   if (nrow(lanes) < 1 || ncol(lanes) < 1) {
-    cli::cli_abort("{.arg labels} must describe at least one lane.", call = call)
+    cli::cli_abort("{.arg {arg}} must describe at least one lane.", call = call)
   }
   lanes[] <- lapply(lanes, function(v) as.character(v))
   tibble::as_tibble(lanes)
@@ -405,8 +429,12 @@ figure_widths <- function(gel) {
 # Ids of the images of the same membrane as `image` (including itself).
 membrane_images <- function(gel, image) {
   im <- gel$images
-  im$id[im$membrane == im$membrane[im$id == image]]
+  im$id[im$membrane_id == im$membrane_id[im$id == image]]
 }
+
+# A membrane id as shown to users: files that are their own membrane go by
+# their stem.
+membrane_name <- function(id) sub("^\\.file:", "", id)
 
 ladder_lanes <- function(gel) {
   apply(is.na(as.matrix(gel$lanes)), 1, all)
@@ -416,9 +444,7 @@ ladder_lanes <- function(gel) {
 print.tidygel <- function(x, ...) {
   if (length(x$strips) == 0) {
     cat(format(x), sep = "\n")
-    cli::cli_inform(c(
-      "i" = "Add strips with {.fn add_strip}; place them with {.fn edit_workspace}."
-    ))
+    inform_start(x)
     return(invisible(x))
   }
   if (rlang::is_interactive()) cat(format(x), sep = "\n")
@@ -432,34 +458,70 @@ format.tidygel <- function(x, ...) {
   n_img <- nrow(x$images)
   out <- sprintf("<tidygel> %d image%s, %d lane%s", n_img, if (n_img == 1) "" else "s",
                  n_lanes(x), if (n_lanes(x) == 1) "" else "s")
-  added <- vapply(x$strips, `[[`, character(1), "name")
-  unadded <- setdiff(names(x$placed), added)
-  if (length(added) + length(unadded) > 0) {
-    parts <- c(
-      if (length(added) > 0) paste(paste(added, collapse = ", "), "(added)"),
-      if (length(unadded) > 0) paste(paste(unadded, collapse = ", "), "(placed, not added)")
-    )
-    out <- c(out, paste("Strips:", paste(parts, collapse = "; ")))
+  c(out, format_tree(x), format_overrides(x))
+}
+
+# The gel's membranes, their images and what each image holds: strips
+# (added or only placed, with the ladder sizes and band marks each added
+# strip found), ladder and band marks. Images holding nothing are left out.
+format_tree <- function(gel) {
+  im <- gel$images
+  added <- gel$strips
+  lines <- character()
+  for (m in unique(im$membrane_id)) {
+    rows <- character()
+    for (id in im$id[im$membrane_id == m]) {
+      parts <- character()
+      for (s in Filter(function(s) identical(s$image, id), added)) {
+        found <- c(
+          if (!is.null(mk <- strip_marks(gel, s))) paste0("ladder ", paste(format_size(mk$size), collapse = "/")),
+          if (length(b <- strip_bands(gel, s)) > 0) paste0(length(b), " band mark", if (length(b) > 1) "s")
+        )
+        parts <- c(parts, paste0(s$name, " (added", if (length(found) > 0) paste0("; ", paste(found, collapse = ", ")), ")"))
+      }
+      for (key in unused_strips(gel)) {
+        if (identical(gel$placed[[key]]$image, id)) parts <- c(parts, paste0(key, " (placed, not added)"))
+      }
+      for (l in Filter(function(l) identical(l$image, id), gel$ladders)) {
+        to <- if (!is.null(l$membrane)) paste0(" for membrane ", membrane_name(l$membrane))
+        parts <- c(parts, paste0("ladder marks (", length(l$y), ")", to))
+      }
+      for (b in Filter(function(b) identical(b$image, id), gel$bands)) {
+        parts <- c(parts, paste0("band marks (", length(b$y), ")"))
+      }
+      if (length(parts) > 0) rows <- c(rows, paste0("  ", id, ": ", paste(parts, collapse = ", ")))
+    }
+    if (length(rows) > 0) lines <- c(lines, paste0("Membrane ", membrane_name(m), ":"), rows)
   }
-  if (length(x$ladders) > 0) {
-    n <- vapply(x$ladders, function(l) length(l$y), integer(1))
-    out <- c(out, paste0("Ladder marks: ", paste0(vapply(x$ladders, `[[`, character(1), "image"),
-                                                  " (", n, ")", collapse = ", ")))
+  lines
+}
+
+format_overrides <- function(gel) {
+  over <- Filter(function(s) length(s$overridden) > 0, gel$strips)
+  if (length(over) == 0) {
+    return(character())
   }
-  if (length(x$bands) > 0) {
-    n <- vapply(x$bands, function(b) length(b$y), integer(1))
-    out <- c(out, paste0("Band label marks: ", paste0(vapply(x$bands, `[[`, character(1), "image"),
-                                                      " (", n, ")", collapse = ", ")))
+  paste("Overridden in the script:", paste0(
+    vapply(over, `[[`, character(1), "name"), " (",
+    vapply(over, function(s) paste(s$overridden, collapse = ", "), character(1)), ")",
+    collapse = ", "
+  ))
+}
+
+# What to do next with a gel that shows no strips: the script template
+# when nothing is placed yet, else the keys to add.
+inform_start <- function(gel) {
+  placed <- names(gel$placed)
+  if (length(placed) > 0) {
+    cli::cli_inform(c("i" = "Add the placed strips with {.fn add_strip}: {.val {placed}}."))
+    return(invisible())
   }
-  over <- Filter(function(s) length(s$overridden) > 0, x$strips)
-  if (length(over) > 0) {
-    out <- c(out, paste("Overridden in the script:", paste0(
-      vapply(over, `[[`, character(1), "name"), " (",
-      vapply(over, function(s) paste(s$overridden, collapse = ", "), character(1)), ")",
-      collapse = ", "
-    )))
-  }
-  out
+  cli::cli_inform(c(
+    "i" = "Place strips with {.fn edit_workspace}. A script starts with an empty workspace, which the gadget's code replaces:",
+    " " = "{.code my_workspace <- function(x) x}",
+    " " = "{.code gel <- tidygel(images, lanes = ...) |> my_workspace() |> add_strip(...)}",
+    " " = "{.code # edit_workspace(gel)}"
+  ))
 }
 
 # Draw a gtable at its fixed size, centred on a new page.

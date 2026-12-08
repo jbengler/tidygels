@@ -89,7 +89,7 @@ overview_gtable <- function(gel, images, width, ncol, call = rlang::caller_env()
     # the title over the image, the unit of the ladder sizes over the margin
     title <- grid::gList(
       grid::textGrob(
-        paste0(im$id, "  (membrane ", im$membrane, ")"),
+        paste0(im$id, "  (membrane ", membrane_name(im$membrane_id), ")"),
         x = grid::unit(margin, "mm"), hjust = 0, y = grid::unit(0.8, "mm"), vjust = 0,
         gp = grid::gpar(fontsize = fs)
       ),

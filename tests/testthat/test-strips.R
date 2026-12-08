@@ -1,19 +1,20 @@
 test_that("read_gels reads a greyscale TIFF", {
   path <- make_blot()
   images <- read_gels(path)
-  expect_equal(names(images), c("filepath", "membrane", "channel", "width", "height", "max_value"))
+  expect_equal(names(images), c("filepath", "file", "membrane", "channel", "width", "height", "max_value"))
   expect_equal(basename(images$filepath), "blot.tif")
+  expect_equal(images$file, "blot.tif")
   expect_equal(images$channel, "grey")
   expect_equal(c(images$width, images$height), c(120, 80))
   expect_equal(images$max_value, 255)
-  expect_equal(images$membrane, "blot")
+  expect_equal(images$membrane, NA_character_)
 })
 
 test_that("images of a membrane pool their ladder marks", {
   dir <- withr::local_tempdir()
   images <- read_gels(c(make_blot(dir), make_white(dir)))
   # one membrane per file by default
-  expect_equal(images$membrane, c("blot", "white"))
+  expect_equal(images$membrane, c(NA_character_, NA_character_))
   strip_gel <- function(images) {
     tidygel(images, 5) |>
       add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), above = 1, below = 1) |>
@@ -40,7 +41,9 @@ test_that("images of a membrane pool their ladder marks", {
   images$width[2] <- 200
   expect_warning(tidygel(images, 5), "aspect ratios")
   # without the column, every image is its own membrane
-  expect_equal(tidygel(images[setdiff(names(images), "membrane")][1, ], 5)$images$membrane, "blot")
+  one <- tidygel(images[setdiff(names(images), "membrane")][1, ], 5)
+  expect_equal(one$images$membrane, NA_character_)
+  expect_equal(tidygels:::membrane_name(one$images$membrane_id), "blot")
 })
 
 test_that("a strip spans its lanes and follows the line's direction", {
@@ -70,9 +73,12 @@ test_that("add_strip checks its arguments", {
   expect_error(add_strip(gel, "nope", file = "nope.tif", from = c(0.1, 0.5), to = c(0.9, 0.5)), "not one of the gel's images")
   expect_error(add_strip(gel, "nope", from = c(0.1, 0.5), to = c(0.9, 0.5)), "is placed")
   expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.1, 0.5)), "different")
-  expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.9, 0.5), borders = c(0.5, 0.2, 0.7, 0.9)), "increasing")
-  expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.9, 0.5), borders = 0.5), "4 increasing")
-  expect_error(tidygel(images), "n_lanes")
+  expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.9, 0.5), lane_borders = c(0.5, 0.2, 0.7, 0.9)), "increasing")
+  expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.9, 0.5), lane_borders = 0.5), "4 increasing")
+  expect_error(tidygel(images), "lanes")
+  expect_equal(nrow(tidygel(images, c("a", "b", NA))$lanes), 3)
+  expect_equal(names(tidygel(images, data.frame(g = c("x", "x"), s = 1:2))$lanes), c("g", "s"))
+  expect_error(tidygel(images, list(1)), "character vector or a data frame")
   expect_error(tidygel(images, 2.5), "whole number")
   # a repeated key updates the strip, argument by argument
   g2 <- add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), c(0.9, 0.5))
@@ -254,7 +260,7 @@ test_that("lane dividers divide the line, the first strip's place the labels", {
   # lanes 10-30, 30-50, 50-60 (half width), 60-80, 80-100
   gel <- tidygel(images, 5) |>
     add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(100 / 120, 0.5), height = 1,
-              borders = c(20, 40, 50, 70) / 90)
+              lane_borders = c(20, 40, 50, 70) / 90)
   fr <- tidygels:::strip_frame(gel$strips[[1]], img)
   expect_equal(fr$edges, c(0, 20, 40, 50, 70, 90))
   # height in average lanes of the line
@@ -274,7 +280,7 @@ test_that("lane dividers divide the line, the first strip's place the labels", {
   # one that is off by more than a quarter lane warns
   gel3 <- gel |>
     add_strip("c", file = "blot.tif", from = c(10 / 120, 0.6), to = c(100 / 120, 0.6),
-              borders = c(0.2, 0.4, 0.7, 0.8))
+              lane_borders = c(0.2, 0.4, 0.7, 0.8))
   expect_warning(tidygels:::warn_lanes(gel3), "off from the first strip")
 })
 

@@ -11,8 +11,10 @@ read_gels(paths)
 and PNG files in them are read.}
 }
 \value{
-A tibble with columns \code{filepath}, \code{membrane} (see the section
-below), \code{channel}, \code{width}, \code{height} (in pixels) and \code{max_value} (the
+A tibble with columns \code{filepath}, \code{file} (the file name, as
+the other verbs take it in \verb{file =}; for reading only, images are found
+by \code{filepath}), \code{membrane} (see the section below), \code{channel},
+\code{width}, \code{height} (in pixels) and \code{max_value} (the
 highest value the file can hold, see Details).
 }
 \description{
@@ -45,18 +47,26 @@ example the channels of a two-colour fluorescent scan or the signal and
 the white-light image of a chemiluminescence imager, share the column
 \code{membrane}. Ladder marks are pooled across the images of a membrane:
 bands marked on one of them (see \code{\link[=place_ladder]{place_ladder()}}) are shown on strips
-from all of them. \code{membrane} defaults to the file name without
-extension, so the channels of one file are one membrane and images from
-different files are different membranes. Give images the same
-\code{membrane} when the membrane has not moved between them, matching on
-the file names (not on the row order). Their resolution may differ,
-since all positions are relative to the image.
+from all of them. \code{membrane} is \code{NA} by default: each file is its own
+membrane, and the channels of one file are one membrane. Give images
+the same \code{membrane} when the membrane has not moved between them,
+matching on the file names (not on the row order), for example with
+\code{mutate(membrane = str_extract(file, "RFP|Vinculin|Stat1"))}; files
+that match nothing stay \code{NA}, their own membrane. Their resolution may
+differ, since all positions are relative to the image.
+
+The membrane also names the strips: a strip's title in the figure
+defaults to the \code{membrane} of its image (see \code{\link[=add_strip]{add_strip()}}), and
+\code{\link[=edit_workspace]{edit_workspace()}} proposes it as key for a new strip and lists the
+images by membrane.
 }
 
 \examples{
 \dontrun{
-images <- read_gels("blots")
-# the white-light image shows the same membrane as Vinculin
-images$membrane <- sub("_white$", "", images$membrane)
+library(dplyr)
+library(stringr)
+# the white-light images show the same membranes as the signal images
+images <- read_gels("blots") |>
+  mutate(membrane = str_extract(file, "pStat1|Stat1|Vinculin"))
 }
 }

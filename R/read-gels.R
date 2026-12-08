@@ -26,24 +26,34 @@
 #'   the white-light image of a chemiluminescence imager, share the column
 #'   `membrane`. Ladder marks are pooled across the images of a membrane:
 #'   bands marked on one of them (see [place_ladder()]) are shown on strips
-#'   from all of them. `membrane` defaults to the file name without
-#'   extension, so the channels of one file are one membrane and images from
-#'   different files are different membranes. Give images the same
-#'   `membrane` when the membrane has not moved between them, matching on
-#'   the file names (not on the row order). Their resolution may differ,
-#'   since all positions are relative to the image.
+#'   from all of them. `membrane` is `NA` by default: each file is its own
+#'   membrane, and the channels of one file are one membrane. Give images
+#'   the same `membrane` when the membrane has not moved between them,
+#'   matching on the file names (not on the row order), for example with
+#'   `mutate(membrane = str_extract(file, "RFP|Vinculin|Stat1"))`; files
+#'   that match nothing stay `NA`, their own membrane. Their resolution may
+#'   differ, since all positions are relative to the image.
+#'
+#'   The membrane also names the strips: a strip's title in the figure
+#'   defaults to the `membrane` of its image (see [add_strip()]), and
+#'   [edit_workspace()] proposes it as key for a new strip and lists the
+#'   images by membrane.
 #'
 #' @param paths Paths to image files, or to folders, in which case all TIFF
 #'   and PNG files in them are read.
 #'
-#' @returns A tibble with columns `filepath`, `membrane` (see the section
-#'   below), `channel`, `width`, `height` (in pixels) and `max_value` (the
+#' @returns A tibble with columns `filepath`, `file` (the file name, as
+#'   the other verbs take it in `file =`; for reading only, images are found
+#'   by `filepath`), `membrane` (see the section below), `channel`,
+#'   `width`, `height` (in pixels) and `max_value` (the
 #'   highest value the file can hold, see Details).
 #' @examples
 #' \dontrun{
-#' images <- read_gels("blots")
-#' # the white-light image shows the same membrane as Vinculin
-#' images$membrane <- sub("_white$", "", images$membrane)
+#' library(dplyr)
+#' library(stringr)
+#' # the white-light images show the same membranes as the signal images
+#' images <- read_gels("blots") |>
+#'   mutate(membrane = str_extract(file, "pStat1|Stat1|Vinculin"))
 #' }
 #' @export
 read_gels <- function(paths) {
@@ -86,11 +96,11 @@ warn_repeated_files <- function(filepath, call = rlang::caller_env()) {
 
 blot_rows <- function(file) {
   info <- read_image_file(file)
-  stem <- tools::file_path_sans_ext(basename(file))
   channels <- names(info$channels)
   tibble::tibble(
     filepath = file,
-    membrane = stem,
+    file = basename(file),
+    membrane = NA_character_,
     channel = channels,
     width = info$width,
     height = info$height,

@@ -31,7 +31,7 @@ test_that("the gadget draws lines and marks ladders from clicks", {
     # a second line on the same image gets its own name
     session$setInputs(click = list(x = 20, y = 70))
     session$setInputs(click = list(x = 100, y = 70))
-    expect_equal(state$strips[[2]]$name, "blot 2")
+    expect_equal(state$strips[[2]]$name, "blot_2")
 
     session$setInputs(tool = "ladder", ladder = "PageRuler Plus Prestained", anchor = "130")
     session$setInputs(click = list(x = 10, y = 20))
@@ -54,7 +54,7 @@ test_that("the gadget draws lines and marks ladders from clicks", {
     )
     expect_s3_class(code, "workspace_code")
     out <- eval_workspace(code, "fig", tidygel(images, 5))
-    expect_equal(names(out$placed), c("blot", "blot 2"))
+    expect_equal(names(out$placed), c("blot", "blot_2"))
     expect_length(out$strips, 0)
     expect_equal(out$ladders[[1]]$sizes, c(130, 100, 55))
   })
@@ -64,7 +64,8 @@ test_that("keys delete, nudge and deselect", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
   gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    add_strip("blot") |>
     place_ladder(file = "blot.tif", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained", anchor = 100)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
@@ -97,7 +98,8 @@ test_that("line ends, marks and new lines can be dragged", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
   gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    add_strip("blot") |>
     place_ladder(file = "blot.tif", x = 0.1, y = 0.3, sizes = 70)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
@@ -152,7 +154,8 @@ test_that("lane dividers can be dragged and later lines take them over", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
   gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5))
+    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    add_strip("blot")
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")

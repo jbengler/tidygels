@@ -7,11 +7,11 @@
 place_strip(
   gel,
   strip,
-  file,
-  from,
-  to,
+  file = NULL,
+  from = NULL,
+  to = NULL,
   span = NULL,
-  borders = NULL,
+  lane_borders = NULL,
   channel = NULL
 )
 }
@@ -22,17 +22,18 @@ place_strip(
 Unique in a gel.}
 
 \item{file}{The image the strip is cut from, by file name (without
-folder).}
+folder). Needed for a new key.}
 
 \item{from, to}{Outer edges of the first and the last lane of the span, as
 \code{c(x, y)} in relative coordinates of the image (\code{0} is the left or top
-edge, \code{1} the right or bottom edge).}
+edge, \code{1} the right or bottom edge). Needed for a new key.}
 
 \item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
 default all lanes.}
 
-\item{borders}{Dividers between the lanes of the span, as positions along
-the line (\code{0} is \code{from}, \code{1} is \code{to}), increasing. By default the first
+\item{lane_borders}{Dividers between the lanes of the span, as positions
+along the line (\code{0} is \code{from}, \code{1} is \code{to}, not image coordinates):
+one less than the lanes in \code{span}, increasing. By default the first
 strip's dividers, or equal lanes for the first strip.}
 
 \item{channel}{The channel, for a file that holds several images.}
@@ -49,18 +50,25 @@ and \code{\link[=place_band_labels]{place_band_labels()}} calls; they can also b
 pipe.
 }
 \details{
+A placement holds what is decided by looking at the image: the file, the
+line, the lanes it spans and where the lanes are. What is decided by
+looking at the figure (height, labels) belongs to \code{\link[=add_strip]{add_strip()}}.
+
 The line runs from the outer edge of the band in the first lane of \code{span}
 (on the left) to the outer edge of the band in the last lane (on the
-right); see \code{\link[=add_strip]{add_strip()}}. Placing a strip again with the same key
-replaces its placement, and a strip already added with that key follows
-it.
+right); see \code{\link[=add_strip]{add_strip()}}.
+
+Placing a strip again with the same key updates its placement, argument
+by argument: \code{place_strip("RFP", lane_borders = ...)} keeps the file and
+the line. \code{from} and \code{to} are only given together. A strip already added
+with that key follows its new placement.
 }
 \examples{
 \dontrun{
 gel |>
   place_strip("RFP", file = "RFP_10sec.tif",
               from = c(0.1802, 0.6714), to = c(0.7845, 0.6069)) |>
-  place_strip("RFP 2", file = "RFP_10sec.tif",
+  place_strip("RFP_long", file = "RFP_10sec.tif",
               from = c(0.18, 0.81), to = c(0.78, 0.76)) |>
   add_strip("RFP", height = 2)
 }
