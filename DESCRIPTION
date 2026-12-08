@@ -1,5 +1,5 @@
 Package: tidygels
-Title: Compile Gel and Blot Images for Publications
+Title: Tidy Gels and Blots for Scientific Papers
 Version: 0.0.0.9000
 Authors@R:
     person("Jan Broder", "Engler", , "broder.engler@gmail.com", role = c("aut", "cre", "cph"),
@@ -16,7 +16,7 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
-URL: https://github.com/jbengler/tidygels
+URL: https://github.com/jbengler/tidygels, https://jbengler.github.io/tidygels/
 BugReports: https://github.com/jbengler/tidygels/issues
 Imports:
     cli,

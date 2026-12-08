@@ -1,4 +1,44 @@
-url: ~
+url: https://jbengler.github.io/tidygels/
 template:
   bootstrap: 5
 
+authors:
+  Jan Broder Engler:
+    href: https://github.com/jbengler
+
+figures:
+  dpi: 200
+
+reference:
+- title: Read images
+- contents:
+  - read_gels
+- title: Gel data
+  desc: >
+    What is on the images: lanes, and where strips, ladders and bands are
+    marked. Mark them with the mouse in `edit_data()`, which prints the code.
+- contents:
+  - gel_data
+  - edit_data
+  - starts_with("mark_")
+- title: Figure
+  desc: >
+    How the data is shown. These verbs never change the data.
+- contents:
+  - tidygel
+  - add_strip
+  - remove_lanes
+  - reorder_lanes
+  - flip_gel
+- title: Adjust
+- contents:
+  - starts_with("adjust_")
+  - tidygels_options
+- title: Save and view
+- contents:
+  - save_gel
+  - save_uncropped_gels
+- title: Helpers
+- contents:
+  - gel_ladders
+  - starts_with("is_")
