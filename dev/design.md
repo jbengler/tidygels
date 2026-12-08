@@ -734,6 +734,10 @@ all geometry typed in `add_strip()`) after the workspace redesign. Where
 it changes the Workspaces section above, it says so; the remaining
 conflicts are listed at the end.
 
+Partly replaced by **Data object** below (2026-12-08): the workspace
+function and geometry in `add_strip()` go; that section lists what
+changes.
+
 ### One rule for `place_` and `add_`
 
 **Decided by looking at the image → `place_`. Decided by looking at the
@@ -951,6 +955,225 @@ reason. The gadget's "Copy code" writes geometry only (already the case).
    drawn with their parent" (the image). By the same reasoning as for
    `add_ladder()`, **`add_arrows(at =)` goes too**: it stored positions,
    which an `add_` no longer does, and `place_arrows()` already shows them.
+
+## Data object (decided and implemented 2026-12-08)
+
+Data (images, lanes, placements) gets its own object, apart from the
+plot. Replaces the workspace function, and changes several decisions of
+the API review above (listed at the end). The review's other decisions
+hold: what is image and what is figure, linking marks, files and the
+`membrane` column, keys and titles, coordinates.
+
+### The split
+
+- **`gel_data(images, lanes = )` holds the data**: the images (with
+  `membrane`), the lanes, and the placements of strips, ladders and band
+  marks. `place_*()` work on it and only on it.
+- **`tidygel(blots)` makes the plot from it.** `add_*()` and `adjust_*()`
+  only say how to show what is in the data; they never change it and take
+  no geometry. A missing strip is an error at `add_strip("X")`: place it
+  in the data (`edit_data()` or `place_strip()`), then plot again.
+- **Why**: it ends the loop of opening the editor on a finished plot
+  whose `add_` calls may have changed the data. The gadget shows exactly
+  the data, and "Copy code" prints exactly the data. One data object can
+  feed several figures (WB5).
+- **Costs, accepted**:
+  - Without the gadget, a strip is two calls: `place_strip()`, then
+    `add_strip()`. That order is honest, and the gadget writes the first
+    call.
+  - Geometry that differs per figure needs its own key (`Vinculin_Bak`,
+    `Vinculin_Bok`), as WB5 already does.
+  - Different lanes per figure need two data objects.
+
+### Data or display
+
+The rule stays: **decided by looking at the image → data; by looking at
+the figure → display.**
+
+| Data (`gel_data()`, `place_*()`) | Display (`tidygel()`, `add_*()`, `adjust_*()`) |
+|---|---|
+| images, `membrane`, files, channels | `height`, `above`, `below` |
+| lanes: count and labels | strip title (`label`) |
+| strip `file`, `from`, `to`, `span`, `lane_borders` | band-label texts (`bands`) |
+| ladder marks, sizes, ladder name | `ladder = FALSE`, `adjust_ladder(show =)` |
+| band-mark positions | exposure, `adjust_*()` (look of lane labels and the rest) |
+
+- **Lane labels are data**: they describe the samples. Display verbs only
+  change how they look. A figure that needs other wording uses another
+  data object. **`label_lanes()` is dropped** (settled in the
+  implementation): `gel_data(lanes =)` takes the labels, and a
+  `label_lanes()` piped onto the data would be lost on the next paste,
+  since the gadget writes only `gel_data()` and `place_*()` calls.
+- `height` and friends set what is cut out too, but are judged on the
+  figure (mm); unchanged from the review.
+
+### The pasted code builds the data
+
+`edit_data(blots)` opens the gadget on the data. "Copy code" prints the
+whole assignment, which is pasted over the old one:
+
+```r
+images <- read_gels("WB5") |> mutate(membrane = str_extract(file, "Bak|Bok|Vinculin"))
+lanes  <- data.frame(group = ..., sample = ...)
+
+# Data from edit_data(blots)
+blots <-
+  gel_data(images, lanes = lanes) |>
+  place_strip("Bak", file = ..., from = ..., to = ...) |>
+  place_ladder(...)
+
+# edit_data(blots)
+
+tidygel(blots) |> add_strip("Bak") |> add_strip("Vinculin_Bak")
+tidygel(blots) |> add_strip("Bok", bands = c(...)) |> add_strip("Vinculin_Bok")
+```
+
+- **No first-run bump**: the script starts with `blots <- gel_data(images,
+  lanes = lanes)`; the first paste replaces that line like every later
+  one. No template, no empty function, no first-run hint, no clash
+  warning, no `name =`.
+- **The inputs are named, never written out.** The gadget can't rebuild
+  `read_gels() |> mutate(...)` or a `data.frame()`, so `gel_data()`
+  records the expressions of its `images` and `lanes` arguments when it
+  is made, and the printed call repeats them. A plain name comes back as
+  written. For anything longer, "Copy code" asks to define it above as a
+  variable, rather than writing the code back without its comments and
+  formatting. The docs say to define `images` and `lanes` first.
+- `gel_data()` takes only `images` and `lanes`, so a hand edit of that
+  line (other variables) survives a paste and no argument is lost.
+- **Header line**: `# Data from edit_data(blots)`, with the variable the
+  gadget was opened on; no date or version, as before. Hand-typed
+  `place_*()` calls survive as data; comments inside the block are lost
+  on the next paste, as before.
+- The script reads in three blocks: inputs, data (pasted), figures.
+
+### Rejected
+
+- **Workspace function as an argument, `gel_data(images, lanes,
+  workspace = my_workspace)`**: keeps the function and its template, and
+  adds a second way to do the same.
+- **Writing the inputs' code back into the pasted block**: formatting and
+  comments lost, and the block would no longer be the gadget's alone.
+
+### Changes to earlier decisions
+
+- **Workspace function, `my_workspace`, template, first-run hint, clash
+  warning, `name =`** (Workspace name and the first run): dropped; just
+  implemented, to be removed.
+- **Geometry in `add_strip()`** (`file`, `channel`, `from`, `to`, `span`,
+  `lane_borders`) and **overrides merged per argument** (One rule): dropped.
+  So are locked strips in the gadget, `overridden` groups, the merge in
+  `strip_placements()`, and an added strip following a later
+  `place_strip()`.
+- **"Both stay. No one is forced to write `place_` then `add_`"** (One
+  rule): reversed; place first, then show.
+- **`tidygel(images, lanes =)`** (Lanes): becomes `gel_data(images, lanes
+  =)`; `tidygel()` takes the data object.
+- **`edit_workspace(gel)`** becomes `edit_data(blots)`, on the data
+  object. Taking a finished plot would still be possible (it carries the
+  data unchanged), but is not documented.
+- **`print()`**: the tree of membranes, files, placed strips, ladder and
+  band marks moves to the data object; a plot prints which strips it
+  shows.
+
+### Settled in the implementation
+
+- **Piped names are names**: the native pipe rewrites `images |>
+  gel_data(lanes = 5)` to `gel_data(images, lanes = 5)`, so it comes back
+  as written. Only code such as `read_gels("x") |> gel_data()` gets the
+  hint.
+- **Constants come back as written**: a number, a string, `NA`, or `c()`
+  of these (`lanes = 5`, `lanes = c(NA, "a")`); anything else is code.
+- **The assigned name** is the variable `edit_data()` was opened on, else
+  `blots`. The code is a `data_code` object (was `workspace_code`).
+- **`edit_data()` on a figure** is an error that says to open the data:
+  the figure can't know the data's variable name, which the code assigns
+  to.
+- **The gadget draws every box two lanes high** (the default height), and
+  shows all lanes: height and removed lanes belong to the figure.
+- **`tidygel()` copies the data's fields** (images, lanes, placements,
+  ladders, band marks) into the figure, so rendering and the source data
+  read them as before; the figure never writes them back.
+
+### `mark_` instead of `place_` (decided and implemented 2026-12-08)
+
+`place_strip()`, `place_ladder()` and `place_band_labels()` become
+`mark_strip()`, `mark_ladder()` and `mark_bands()`.
+
+- With data and figure apart, `place_` read like a layout verb ("place the
+  strip in the figure"), which is `tidygel()`'s job. `mark_` says what the
+  user does: mark where something is on an image, by mouse or by typing.
+- It matches the gadget ("mark strips, ladders and bands") and the docs'
+  "ladder marks" and "band marks". The gadget's "Band labels" tool becomes
+  "Bands".
+- **`mark_bands()`**, not `mark_band_labels()`: the data marks the bands,
+  the figure labels them (`add_strip(bands = )`). The earlier rename
+  `place_bands()` → `place_band_labels()` was against mixing up marks and
+  texts; with the texts only in the figure, that is no longer a risk.
+- User-facing words follow: "marked" and "marks" for "placed" and
+  "placements" in messages, docs and print output ("RFP (marked, not
+  added)"). Internal names (`gel$placed`, `gel_placements()`,
+  `R/placement.R`) stay.
+- Rejected: `setup_` (vague), `make_` (sounds like it builds an object),
+  `define_` (awkward for marks, long), `locate_` (suggests detection),
+  `set_` (options), `annotate_` (display in ggplot2), `register_` (image
+  registration), `draw_` (rendering).
+- For tidymontage, the same would give `mark_crop()`, `mark_zoom()`,
+  `mark_arrows()` (registry updated, not decided there).
+
+### A key added twice is an error (decided and implemented 2026-12-08)
+
+`add_strip("RFP")` a second time in one figure is an error (was: updates
+the strip argument by argument and keeps its place). Replaces "`add_strip()`
+with one key twice in a figure is allowed" in the API review.
+
+- **Not a second strip**: the same pixels twice in one gel is what journal
+  checks flag as duplicated bands, and keys must stay unique in a figure
+  (`adjust_exposure(strip =)`, messages). No real use case: other
+  exposures are other files, other keys, and a gel has one set of lanes.
+  To show a region twice (two heights), mark it again under a second key:
+  deliberate, and both crop boxes show in the source data.
+- **Not a silent update**: the per-argument merge kept earlier settings
+  unnoticed, hid copy-paste mistakes, and kept the old position, so call
+  order and strip order differed. Its one use, tweaking a finished gel,
+  is rare; edit the original call instead.
+- **Not warn and replace** (as ggplot2 does for a second scale): a scale is
+  a setting, a strip is content; a message that is usually noise gets
+  ignored.
+- The order of the `add_strip()` calls is the order of the strips. If
+  tweaking a finished gel turns out to be needed, an `adjust_strip(strip,
+  height =, label = ...)` would sit next to `adjust_exposure(strip =)`; not
+  added until asked for.
+- `mark_strip()` keeps updating on a repeated key: data, not a figure
+  (see Keys and titles).
+
+### Saving and viewing (decided and implemented 2026-12-08)
+
+- **`save_source_data()` becomes `save_uncropped_gels()`**: it says what
+  the file shows (the original images, uncropped, with the crop boxes),
+  in the words journals use ("uncropped blots"); "source data" is the
+  journal's folder for it, not its content. Rejected: `save_raw_gels()`
+  ("raw" suggests unprocessed files, which the user already has),
+  `save_source_gels()`.
+- **Both `save_` return the gel visibly**, so a figure's last line
+  `gel |> save_gel("fig.pdf")` saves and draws it, and the pipe can go on.
+  Both say what they wrote ("Saved the gel to ..."). Departs from the
+  family convention "functions that write return their first argument
+  invisibly" (tidygenerics conventions, section 7); noted there.
+- **Each `save_` has a `view_` companion** with the same arguments but
+  `filename` and `dpi`: `view_gel()`, `view_uncropped_gels()`. They draw at
+  the fixed size and return the gel invisibly (visibly, it would be drawn
+  twice at the console). `view_gel()` is for the middle of a pipe;
+  printing the gel does the same at the end.
+
+### Open
+
+- **The names.** `gel_data()` and `edit_data()` are working names.
+  `edit_data()` could be a shared verb for tidycyto and tidymontage
+  (gates, crops): check the tidygenerics registry first, and look for
+  clashes with other packages; `edit_gel_data()` is the safe fallback.
+- tidycyto and tidymontage: what their data objects hold (gates; crops,
+  zoom centres, arrows).
 
 ## Placement files (implemented, 2026-12-04; replaces the geometry folder)
 

@@ -1,123 +1,63 @@
-#' Start a gel figure
+#' Make a gel figure from its data
 #'
-#' A gel is one column of strips that share one set of lanes. Strips are cut
-#' out of the images with [add_strip()], lanes are labelled with
-#' [label_lanes()], size markers come from [place_ladder()], and the gel is
+#' A gel is one column of strips that share one set of lanes. It shows what
+#' its data ([gel_data()]) holds: strips are added by their key with
+#' [add_strip()], which says how each is shown (height, title, band
+#' labels); ladder and band marks are drawn with their strips. The gel is
 #' drawn when it is printed, saved with [save_gel()] or placed in a
 #' 'tidylayouts' layout.
+#'
+#' The figure never changes the data. A strip that isn't marked yet is
+#' marked in the data ([edit_data()] or [mark_strip()]), and the figure is
+#' made again. One data object can feed several figures.
 #'
 #' Where the lanes are comes from the strips: the first strip's lane
 #' dividers place the lane labels (see [add_strip()]).
 #'
-#' @param images A data frame of images from [read_gels()]. Images are
-#'   referred to by their file name. Images with the same `membrane` share
-#'   their ladder marks (see [read_gels()]); without this column, every
-#'   file is its own membrane.
-#' @param lanes The lanes of the membranes, counting all lanes the strips
-#'   run across, including ladder lanes and lanes to be left out of the
-#'   figure with [remove_lanes()]. One of:
-#'   * a number: that many lanes, without labels (label them later with
-#'     [label_lanes()]);
-#'   * a character vector: one label per lane;
-#'   * a data frame: one row per lane and one column per header level, from
-#'     top to bottom (see [label_lanes()]).
-#'
-#'   The number of lanes is fixed from here on: [edit_workspace()] draws the
-#'   lane dividers from it, and [label_lanes()] can only replace the labels.
+#' @param data Data from [gel_data()].
 #' @returns A `tidygel` object.
 #' @examples
 #' \dontrun{
-#' # Workspace from edit_workspace(gel, name = "my_workspace")
-#' my_workspace <- function(x) {
-#'   x |>
-#'     place_strip("pStat1", file = "pStat1.tif",
-#'                 from = c(0.12, 0.43), to = c(0.88, 0.45))
-#' }
+#' # Data from edit_data(blots)
+#' blots <-
+#'   gel_data(images, lanes = lanes) |>
+#'   mark_strip("pStat1", file = "pStat1.tif",
+#'               from = c(0.12, 0.43), to = c(0.88, 0.45)) |>
+#'   mark_strip("Stat1", file = "Stat1.tif",
+#'               from = c(0.11, 0.61), to = c(0.87, 0.62))
 #'
-#' read_gels("blots") |>
-#'   tidygel(lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
-#'   my_workspace() |>
-#'   add_strip("pStat1")
-#'
-#' # lanes counted only, labelled later
-#' read_gels("blots") |>
-#'   tidygel(lanes = 5)
+#' tidygel(blots) |>
+#'   add_strip("pStat1") |>
+#'   add_strip("Stat1", height = 1.5)
 #' }
 #' @export
-tidygel <- function(images, lanes) {
-  images <- check_images(images)
-  if (missing(lanes)) {
+tidygel <- function(data) {
+  if (missing(data)) {
+    cli::cli_abort("{.arg data} is missing: make it with {.fn gel_data}.")
+  }
+  if (is.data.frame(data)) {
     cli::cli_abort(c(
-      "{.arg lanes} is missing: how many lanes do the membranes have?",
-      "i" = "Give their number, or their labels (a character vector or a data frame)."
+      "{.arg data} must be data from {.fn gel_data}, not a data frame.",
+      "i" = "Make it first: {.code blots <- gel_data(images, lanes = ...)}, then {.code tidygel(blots)}."
     ))
   }
-  if (is.numeric(lanes) && length(lanes) == 1) {
-    if (!is.finite(lanes) || lanes < 1 || lanes != round(lanes)) {
-      cli::cli_abort("{.arg lanes} must be a positive whole number, a character vector or a data frame.")
-    }
-    lanes <- tibble::tibble(lane = rep("", as.integer(lanes)))
-  } else {
-    lanes <- check_lanes(lanes, arg = "lanes")
-  }
-  gel <- structure(
+  check_gel_data(data)
+  structure(
     list(
-      images = images,
-      lanes = lanes,
+      images = data$images,
+      lanes = data$lanes,
+      placed = data$placed,
+      ladders = data$ladders,
+      bands = data$bands,
       removed = integer(),
       order = NULL,
       flipped = FALSE,
       strips = list(),
-      ladders = list(),
-      bands = list(),
       ladder_show = TRUE,
-      # where strips are placed (place_strip()), by key
-      placed = list(),
       style = list(lane_width = NULL, gap = NULL, fontsize = NULL, lane_angle = NULL)
     ),
     class = "tidygel"
   )
-  gel
-}
-
-#' Label the lanes
-#'
-#' @param gel A [tidygel()].
-#' @param labels Labels of all lanes of the membrane, from left to right,
-#'   including lanes that are removed with [remove_lanes()]:
-#'   * a character vector, one label per lane.
-#'   * a data frame with one column per header level, from top to bottom, and
-#'     one row per lane. In all levels but the last, neighbouring lanes with
-#'     the same label are joined to one group label with a line underneath,
-#'     for example the treatment above the individual samples.
-#'
-#'   A lane whose labels are all `NA` is a ladder lane: it gets no header,
-#'   and saturated pixels in it are not counted. Use `""` for a lane without
-#'   a label.
-#'
-#' @returns The gel with the labels.
-#' @examples
-#' \dontrun{
-#' gel |> label_lanes(c(NA, "ctrl", "ctrl", "IFN", "IFN"))
-#'
-#' gel |> label_lanes(data.frame(
-#'   siRNA = c(NA, "siCtrl", "siCtrl", "siMAVS", "siMAVS"),
-#'   time = c(NA, "0 h", "6 h", "0 h", "6 h")
-#' ))
-#' }
-#' @export
-label_lanes <- function(gel, labels) {
-  check_tidygel(gel)
-  labels <- check_lanes(labels)
-  if (nrow(labels) != n_lanes(gel)) {
-    cli::cli_abort(c(
-      "{.arg labels} must label all {n_lanes(gel)} lanes of the gel.",
-      "x" = "It has {nrow(labels)} lane{?s}.",
-      "i" = "Label removed lanes too; {.fn remove_lanes} leaves them out of the figure."
-    ))
-  }
-  gel$lanes <- labels
-  gel
 }
 
 #' Remove lanes from the figure
@@ -128,9 +68,9 @@ label_lanes <- function(gel, labels) {
 #' gap between them, as facets in ggplot2, which marks the place as
 #' journals ask for (set the gap's width with
 #' `tidygels_options(splice_gap = )`). Lanes at the left or right end are just cut off. The lanes keep
-#' their numbers: label all lanes with [label_lanes()] and use the lane
-#' numbers of the membrane here. The source data figure
-#' ([save_source_data()]) marks removed lanes with a cross.
+#' their numbers: label all lanes in [gel_data()] and use the lane
+#' numbers of the membrane here. The uncropped gels
+#' ([save_uncropped_gels()]) mark removed lanes with a cross.
 #'
 #' @param gel A [tidygel()].
 #' @param lanes Numbers of the lanes to remove, counted from the left of the
@@ -167,7 +107,7 @@ remove_lanes <- function(gel, lanes) {
 #' Wherever lanes that are not neighbours on the membrane come next to each
 #' other, the strips are spliced: they are split into panels with a white
 #' gap between them, which marks the place as journals ask for. State the rearrangement in the figure
-#' legend. The source data figure ([save_source_data()]) numbers the lanes
+#' legend. The uncropped gels ([save_uncropped_gels()]) number the lanes
 #' of every crop box by their position in the figure, so each lane can be
 #' traced back to the original image.
 #'
@@ -228,8 +168,8 @@ reorder_lanes <- function(gel, lanes) {
 #'
 #' The flip is applied last, after [remove_lanes()] and [reorder_lanes()],
 #' which still use the lane numbers of the membrane. Lines are drawn on the
-#' original images as before ([edit_workspace()]), and the source data
-#' ([save_source_data()]) shows the original images, with the lanes of every
+#' original images as before ([edit_data()]), and the uncropped gels
+#' ([save_uncropped_gels()]) show the original images, with the lanes of every
 #' crop box numbered by their position in the figure. Say in the figure
 #' legend that the gel is shown mirrored.
 #'
@@ -381,7 +321,7 @@ image_ref <- function(gel, id) {
   c(list(file = basename(im$filepath)), if (several) list(channel = im$channel))
 }
 
-check_lanes <- function(lanes, arg = "labels", call = rlang::caller_env()) {
+check_lanes <- function(lanes, arg = "lanes", call = rlang::caller_env()) {
   if (is.factor(lanes) || is.numeric(lanes)) lanes <- as.character(lanes)
   if (is.character(lanes) || (is.logical(lanes) && all(is.na(lanes)))) {
     lanes <- data.frame(lane = as.character(lanes), stringsAsFactors = FALSE)
@@ -458,7 +398,7 @@ format.tidygel <- function(x, ...) {
   n_img <- nrow(x$images)
   out <- sprintf("<tidygel> %d image%s, %d lane%s", n_img, if (n_img == 1) "" else "s",
                  n_lanes(x), if (n_lanes(x) == 1) "" else "s")
-  c(out, format_tree(x), format_overrides(x))
+  c(out, format_tree(x))
 }
 
 # The gel's membranes, their images and what each image holds: strips
@@ -480,7 +420,9 @@ format_tree <- function(gel) {
         parts <- c(parts, paste0(s$name, " (added", if (length(found) > 0) paste0("; ", paste(found, collapse = ", ")), ")"))
       }
       for (key in unused_strips(gel)) {
-        if (identical(gel$placed[[key]]$image, id)) parts <- c(parts, paste0(key, " (placed, not added)"))
+        if (identical(gel$placed[[key]]$image, id)) {
+          parts <- c(parts, if (is_gel_data(gel)) paste0("strip ", key) else paste0(key, " (marked, not added)"))
+        }
       }
       for (l in Filter(function(l) identical(l$image, id), gel$ladders)) {
         to <- if (!is.null(l$membrane)) paste0(" for membrane ", membrane_name(l$membrane))
@@ -496,32 +438,16 @@ format_tree <- function(gel) {
   lines
 }
 
-format_overrides <- function(gel) {
-  over <- Filter(function(s) length(s$overridden) > 0, gel$strips)
-  if (length(over) == 0) {
-    return(character())
-  }
-  paste("Overridden in the script:", paste0(
-    vapply(over, `[[`, character(1), "name"), " (",
-    vapply(over, function(s) paste(s$overridden, collapse = ", "), character(1)), ")",
-    collapse = ", "
-  ))
-}
-
-# What to do next with a gel that shows no strips: the script template
-# when nothing is placed yet, else the keys to add.
+# What to do next with a gel that shows no strips: the keys to add, or
+# where to place strips.
 inform_start <- function(gel) {
   placed <- names(gel$placed)
   if (length(placed) > 0) {
-    cli::cli_inform(c("i" = "Add the placed strips with {.fn add_strip}: {.val {placed}}."))
-    return(invisible())
+    cli::cli_inform(c("i" = "Add the marked strips with {.fn add_strip}: {.val {placed}}."))
+  } else {
+    cli::cli_inform(c("i" = "The data marks no strips yet: mark them with {.fn edit_data}, then make the figure again."))
   }
-  cli::cli_inform(c(
-    "i" = "Place strips with {.fn edit_workspace}. A script starts with an empty workspace, which the gadget's code replaces:",
-    " " = "{.code my_workspace <- function(x) x}",
-    " " = "{.code gel <- tidygel(images, lanes = ...) |> my_workspace() |> add_strip(...)}",
-    " " = "{.code # edit_workspace(gel)}"
-  ))
+  invisible()
 }
 
 # Draw a gtable at its fixed size, centred on a new page.

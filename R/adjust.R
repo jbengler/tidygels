@@ -76,7 +76,7 @@ strip_display <- function(strip, image, runs = list(seq_len(length(strip$edges) 
   lo <- resolve_limit(ex$min, v)
   hi <- resolve_limit(ex$max, v)
   if (hi <= lo) {
-    cli::cli_warn("The display range of strip {.val {strip_id(strip)}} is empty ({lo} to {hi}); showing the full range.")
+    cli::cli_warn("The display range of strip {.val {strip$name}} is empty ({lo} to {hi}); showing the full range.")
     lo <- min(v)
     hi <- max(v)
     if (hi <= lo) hi <- lo + 1

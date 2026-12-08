@@ -2,60 +2,44 @@
 % Please edit documentation in R/tidygel.R
 \name{tidygel}
 \alias{tidygel}
-\title{Start a gel figure}
+\title{Make a gel figure from its data}
 \usage{
-tidygel(images, lanes)
+tidygel(data)
 }
 \arguments{
-\item{images}{A data frame of images from \code{\link[=read_gels]{read_gels()}}. Images are
-referred to by their file name. Images with the same \code{membrane} share
-their ladder marks (see \code{\link[=read_gels]{read_gels()}}); without this column, every
-file is its own membrane.}
-
-\item{lanes}{The lanes of the membranes, counting all lanes the strips
-run across, including ladder lanes and lanes to be left out of the
-figure with \code{\link[=remove_lanes]{remove_lanes()}}. One of:
-\itemize{
-\item a number: that many lanes, without labels (label them later with
-\code{\link[=label_lanes]{label_lanes()}});
-\item a character vector: one label per lane;
-\item a data frame: one row per lane and one column per header level, from
-top to bottom (see \code{\link[=label_lanes]{label_lanes()}}).
-}
-
-The number of lanes is fixed from here on: \code{\link[=edit_workspace]{edit_workspace()}} draws the
-lane dividers from it, and \code{\link[=label_lanes]{label_lanes()}} can only replace the labels.}
+\item{data}{Data from \code{\link[=gel_data]{gel_data()}}.}
 }
 \value{
 A \code{tidygel} object.
 }
 \description{
-A gel is one column of strips that share one set of lanes. Strips are cut
-out of the images with \code{\link[=add_strip]{add_strip()}}, lanes are labelled with
-\code{\link[=label_lanes]{label_lanes()}}, size markers come from \code{\link[=place_ladder]{place_ladder()}}, and the gel is
+A gel is one column of strips that share one set of lanes. It shows what
+its data (\code{\link[=gel_data]{gel_data()}}) holds: strips are added by their key with
+\code{\link[=add_strip]{add_strip()}}, which says how each is shown (height, title, band
+labels); ladder and band marks are drawn with their strips. The gel is
 drawn when it is printed, saved with \code{\link[=save_gel]{save_gel()}} or placed in a
 'tidylayouts' layout.
 }
 \details{
+The figure never changes the data. A strip that isn't marked yet is
+marked in the data (\code{\link[=edit_data]{edit_data()}} or \code{\link[=mark_strip]{mark_strip()}}), and the figure is
+made again. One data object can feed several figures.
+
 Where the lanes are comes from the strips: the first strip's lane
 dividers place the lane labels (see \code{\link[=add_strip]{add_strip()}}).
 }
 \examples{
 \dontrun{
-# Workspace from edit_workspace(gel, name = "my_workspace")
-my_workspace <- function(x) {
-  x |>
-    place_strip("pStat1", file = "pStat1.tif",
-                from = c(0.12, 0.43), to = c(0.88, 0.45))
-}
+# Data from edit_data(blots)
+blots <-
+  gel_data(images, lanes = lanes) |>
+  mark_strip("pStat1", file = "pStat1.tif",
+              from = c(0.12, 0.43), to = c(0.88, 0.45)) |>
+  mark_strip("Stat1", file = "Stat1.tif",
+              from = c(0.11, 0.61), to = c(0.87, 0.62))
 
-read_gels("blots") |>
-  tidygel(lanes = c(NA, "ctrl", "ctrl", "IFN", "IFN")) |>
-  my_workspace() |>
-  add_strip("pStat1")
-
-# lanes counted only, labelled later
-read_gels("blots") |>
-  tidygel(lanes = 5)
+tidygel(blots) |>
+  add_strip("pStat1") |>
+  add_strip("Stat1", height = 1.5)
 }
 }

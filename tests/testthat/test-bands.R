@@ -16,15 +16,17 @@ test_that("labels are spread apart as little as possible, inside the strip", {
 
 test_that("band marks give a strip several labels", {
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1,
-              bands = c("pSTAT1", "STAT1"))
+  data <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5))
+  show <- function(data, ...) add_strip(tidygel(data), "blot", height = 1, ...)
+  gel <- show(data, bands = c("pSTAT1", "STAT1"))
   # the strip is referred to by its key
-  expect_equal(tidygels:::strip_id(gel$strips[[1]]), "blot")
+  expect_equal(gel$strips[[1]]$name, "blot")
   expect_error(suppressWarnings(tidygels:::gel_gtable(gel)), "no band marks")
 
   # the box runs from y = 30 to 50 px; the mark at 60 px is outside
-  gel <- place_band_labels(gel, file = "blot.tif", x = c(30, 30, 30) / 120, y = c(45, 35, 60) / 80)
+  data <- mark_bands(data, file = "blot.tif", x = c(30, 30, 30) / 120, y = c(45, 35, 60) / 80)
+  gel <- show(data, bands = c("pSTAT1", "STAT1"))
   expect_equal(gel$bands[[1]]$y, c(35, 45, 60) / 80)
   expect_equal(tidygels:::strip_bands(gel, gel$strips[[1]]), c(0.25, 0.75))
   lab <- tidygels:::strip_labels(gel, gel$strips[[1]])
@@ -41,8 +43,8 @@ test_that("band marks give a strip several labels", {
   expect_length(segs$x0, 2)
 
   # close bands: the labels move apart and get staircase pointers
-  close <- place_band_labels(gel, file = "blot.tif", x = c(30, 30) / 120, y = c(39.5, 40.5) / 80)
-  gt <- suppressWarnings(tidygels:::gel_gtable(close))
+  close <- mark_bands(data, file = "blot.tif", x = c(30, 30) / 120, y = c(39.5, 40.5) / 80)
+  gt <- suppressWarnings(tidygels:::gel_gtable(show(close, bands = c("pSTAT1", "STAT1"))))
   g <- gt$grobs[[which(gt$layout$name == "label-1")]]
   segs <- Filter(function(x) inherits(x, "segments"), g$children)[[1]]
   expect_length(segs$x0, 6)
@@ -53,24 +55,21 @@ test_that("band marks give a strip several labels", {
   expect_equal(tidygels:::strip_labels(skip, skip$strips[[1]])$text, "pSTAT1")
 
   # the number of labels must match the marks
-  wrong <- place_band_labels(gel, file = "blot.tif", x = 30 / 120, y = 35 / 80)
+  wrong <- show(mark_bands(data, file = "blot.tif", x = 30 / 120, y = 35 / 80), bands = c("pSTAT1", "STAT1"))
   expect_error(suppressWarnings(tidygels:::gel_gtable(wrong)), "2 labels in `bands`, but 1 band mark")
   # one label and one mark: it points at the band
-  one <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1, label = "Actin") |>
-    place_band_labels(file = "blot.tif", x = 30 / 120, y = 35 / 80)
+  one <- show(mark_bands(data, file = "blot.tif", x = 30 / 120, y = 35 / 80), label = "Actin")
   expect_equal(tidygels:::strip_labels(one, one$strips[[1]])$target, 0.25)
 
-  expect_error(add_strip(gel, "blot", file = "blot.tif", from = c(0.1, 0.5), to = c(0.9, 0.5), label = c(NA, NA)), "label")
-  expect_error(place_band_labels(gel, file = "blot.tif", x = 0.5, y = c(0.1, 0.2)), "same length")
+  expect_error(add_strip(tidygel(data), "blot", label = c(NA, NA)), "label")
+  expect_error(mark_bands(data, file = "blot.tif", x = 0.5, y = c(0.1, 0.2)), "same length")
 })
 
-test_that("the gadget's Band labels tool adds, selects, moves and deletes marks", {
+test_that("the gadget's Bands tool adds, selects, moves and deletes marks", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), height = 1,
-              bands = c("pSTAT1", "STAT1"))
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5))
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "bands",
                       ladder = "PageRuler Plus Prestained", anchor = "130")

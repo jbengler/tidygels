@@ -19,7 +19,7 @@ highest value the file can hold, see Details).
 }
 \description{
 Reads the header of each image and returns a tibble with one row per
-image, which \code{\link[=tidygel]{tidygel()}} takes as input. Pixels are only read when they are
+image, which \code{\link[=gel_data]{gel_data()}} takes as input. Pixels are only read when they are
 needed, and are then kept in memory for the rest of the session.
 }
 \details{
@@ -37,7 +37,7 @@ saturated pixels.
 }
 
 The other verbs refer to an image by its file name, without the folder:
-\code{place_strip("RFP", file = "RFP_10sec.tif", ...)}, plus \code{channel} for one
+\code{mark_strip("RFP", file = "RFP_10sec.tif", ...)}, plus \code{channel} for one
 channel of a file with several. File names must therefore be unique;
 rename raw files that repeat a name in another folder.
 }
@@ -46,7 +46,7 @@ rename raw files that repeat a name in another folder.
 example the channels of a two-colour fluorescent scan or the signal and
 the white-light image of a chemiluminescence imager, share the column
 \code{membrane}. Ladder marks are pooled across the images of a membrane:
-bands marked on one of them (see \code{\link[=place_ladder]{place_ladder()}}) are shown on strips
+bands marked on one of them (see \code{\link[=mark_ladder]{mark_ladder()}}) are shown on strips
 from all of them. \code{membrane} is \code{NA} by default: each file is its own
 membrane, and the channels of one file are one membrane. Give images
 the same \code{membrane} when the membrane has not moved between them,
@@ -57,7 +57,7 @@ differ, since all positions are relative to the image.
 
 The membrane also names the strips: a strip's title in the figure
 defaults to the \code{membrane} of its image (see \code{\link[=add_strip]{add_strip()}}), and
-\code{\link[=edit_workspace]{edit_workspace()}} proposes it as key for a new strip and lists the
+\code{\link[=edit_data]{edit_data()}} proposes it as key for a new strip and lists the
 images by membrane.
 }
 

@@ -39,3 +39,30 @@
   * The printed workspace starts with
     `# Workspace from edit_workspace(gel, name = "my_workspace")`: the gel
     it belongs to and the command to open it again.
+* Data and figure apart (2026-12-08):
+  * `gel_data(images, lanes = )` holds the images, the lanes and the
+    placements; `place_strip()`, `place_ladder()` and `place_band_labels()`
+    work on it. `tidygel(data)` makes a figure from it, whose verbs only
+    say how to show the data and never change it. One data object can
+    feed several figures.
+  * `edit_data(blots)` replaces `edit_workspace()`: it opens on the data
+    and prints the whole assignment, `# Data from edit_data(blots)` then
+    `blots <- gel_data(images, lanes = lanes) |> place_*()`, to paste over
+    the old one. The workspace function, its template, the first-run hint
+    and `name =` are gone.
+  * `add_strip()` takes no geometry (`file`, `channel`, `from`, `to`,
+    `span`, `lane_borders`): place the strip in the data, under its own key
+    where figures need different geometry. The gadget has no locked strips.
+  * `label_lanes()` is gone: lane labels are given in `gel_data(lanes = )`.
+* `place_strip()`, `place_ladder()` and `place_band_labels()` are renamed
+  `mark_strip()`, `mark_ladder()` and `mark_bands()`: they say where things
+  are on the images, which is data; `place_` sounded like a layout verb.
+  The gadget's "Band labels" tool is now "Bands".
+* `add_strip()` with a key already in the figure is an error (was: updates
+  the strip). Each strip appears once, in the order of the calls; to show
+  a region twice, mark it under a second key.
+* `save_source_data()` is renamed `save_uncropped_gels()`. `save_gel()`
+  and `save_uncropped_gels()` return the gel visibly, so it is drawn after
+  saving, and both say what they wrote. New `view_gel()` and
+  `view_uncropped_gels()` draw without saving and return the gel
+  invisibly.

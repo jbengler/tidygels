@@ -129,7 +129,7 @@ build_strip <- function(gel, strip, runs, lane_width) {
   image <- gel$images[gel$images$id == strip$image, ]
   d <- strip_display(strip, image, runs, ladder_lanes(gel), mirror = isTRUE(gel$flipped))
   list(
-    id = strip_id(strip),
+    id = strip$name,
     grey = d$grey,
     height = (strip$above + strip$below) * lane_width,
     marks = strip_marks(gel, strip),
@@ -153,12 +153,12 @@ warn_lanes <- function(gel, tol = 0.25) {
   }, numeric(1))
   bad <- off > tol
   if (any(bad)) {
-    ids <- vapply(gel$strips[-1][bad], strip_id, character(1))
+    ids <- vapply(gel$strips[-1][bad], `[[`, character(1), "name")
     msg <- sprintf("%s: up to %s lane", ids, formatC(off[bad], digits = 2, format = "f"))
     cli::cli_warn(c(
       "{cli::qty(sum(bad))}Strip{?s} with lanes off from the first strip's (which place the lane labels):",
       stats::setNames(msg, rep("*", length(msg))),
-      "i" = "Check the lane dividers with {.fn edit_workspace}."
+      "i" = "Check the lane dividers with {.fn edit_data}."
     ), call = NULL)
   }
   invisible()

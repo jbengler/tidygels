@@ -1,66 +1,53 @@
-#' Place strips and mark ladders with the mouse
+#' Mark strips, ladders and bands with the mouse
 #'
-#' Opens the images of a gel in a Shiny gadget, with its strips, ladder and
-#' band marks. When you click "Copy code", it returns the placements as
-#' code: a function of [place_strip()], [place_ladder()] and
-#' [place_band_labels()] calls,
+#' Opens the images of gel data ([gel_data()]) in a Shiny gadget, with its
+#' strips, ladder and band marks. When you click "Copy code", it returns
+#' the data as code, the assignment that builds it from [gel_data()],
+#' [mark_strip()], [mark_ladder()] and [mark_bands()] calls,
 #'
 #' ```
-#' # Workspace from edit_workspace(gel, name = "my_workspace")
-#' my_workspace <- function(x) {
-#'   x |>
-#'     place_strip("RFP", file = "RFP_10sec.tif", from = ..., to = ...) |>
-#'     ...
-#' }
+#' # Data from edit_data(blots)
+#' blots <-
+#'   gel_data(images, lanes = lanes) |>
+#'   mark_strip("RFP", file = "RFP_10sec.tif", from = ..., to = ...) |>
+#'   ...
 #' ```
 #'
 #' printed at the console, copied to the clipboard and returned invisibly.
-#' Its first line says which gel it belongs to and how to open it again.
-#' Paste it into the script over the old one, that line included. The gadget only places; what
-#' the figure shows stays in the script, which adds the strips by key.
-#' Cancel prints "No changes" and returns empty code. The gel itself is
-#' never changed, and no file is written.
-#'
-#' The gadget reads the gel, not the script: it shows every placement the
-#' gel holds, also strips placed but not added. Open it on the finished
-#' gel, below the pipe that builds it, so it starts from the current
-#' placements and shows the strips as the figure draws them. "Copy code"
-#' prints all placements.
-#'
-#' Geometry the script gives in [add_strip()] (`file`, `from` and `to`,
-#' `span`, `lane_borders`) is shown but can't be changed here, and isn't
-#' printed: [add_strip()] would override any change on the next run. Such a
-#' line is drawn faintly, without handles, and labelled "set in
-#' add_strip()"; dividers given there can't be dragged. To edit it here,
-#' remove it from [add_strip()].
+#' Paste it into the script over the old assignment, its first line
+#' included: that line says which data it builds and how to open it again.
+#' The gadget only marks; what a figure shows stays in the script, which
+#' adds the strips by key ([tidygel()], [add_strip()]). Cancel prints "No
+#' changes" and returns empty code. The data itself is never changed, and
+#' no file is written.
 #'
 #' * **Line tool**: click the outer edge of the first band (on the left),
 #'   then the outer edge of the last band (on the right). Each line becomes
 #'   one strip; the box shows the region that will be cut out, divided into
 #'   lanes. Drag a lane divider where it doesn't sit between the lanes; the
-#'   placement then gets `lane_borders`. Dividers of the first strip are taken
+#'   strip then gets `lane_borders`. Dividers of the first strip are taken
 #'   over by later strips and place the lane labels, so fix them there
 #'   first. Instead of two clicks, you can also drag from one edge to the
 #'   other. Drag the end of a line to move it, or click it and then click
 #'   where it should go. A line runs from the first to the last lane; if the
 #'   outer lanes have no band to click on (ladder lanes, for example), give
-#'   `span` in [place_strip()]. The height and all other settings of a strip
-#'   stay in the code.
+#'   `span` in [mark_strip()]. The box is drawn two lanes high; the height
+#'   and all other settings of a strip belong to the figure ([add_strip()]).
 #' * **Keys of strips**: a new line gets the `membrane` of its image as key
 #'   (else the file name), then "RFP_2", "RFP_3": rename it to something
 #'   meaningful, such as "Vinculin_Bok". Right after a line is drawn, the field "Strip key" has the
 #'   cursor with the key selected: type to replace it and press Enter (or
 #'   click elsewhere); Esc keeps the old key. Select a line end to rename its strip later. Keys
-#'   are unique. The script adds strips by key, so its [add_strip()] calls
+#'   are unique. Figures add strips by key, so their [add_strip()] calls
 #'   must follow a rename.
 #' * **Ladder tool**: choose the ladder and the size of the first band you
 #'   mark, then click the ladder bands from top to bottom. The size of each
 #'   mark is written next to it. Drag a mark to move it, and click it to
 #'   select it. Changing the ladder or the first size applies to the marks
 #'   of the image shown.
-#' * **Band labels tool**: click on each band that gets its own label, for
-#'   strips with several labels (see [place_band_labels()]). The labels
-#'   themselves are given in the code, top to bottom (`add_strip(bands = )`).
+#' * **Bands tool**: click on each band that gets its own label, for
+#'   strips with several labels (see [mark_bands()]). The labels
+#'   themselves are given in the figure, top to bottom (`add_strip(bands = )`).
 #'   Drag a mark to move it, click it to select it.
 #' * **Keys**, for the selected line end or mark: the arrow keys move it by
 #'   one pixel, Backspace (or Delete) deletes the line or the mark, Esc
@@ -82,104 +69,99 @@
 #'   image keeps its own range. It only changes the display in the gadget
 #'   and never reaches the figure (see [adjust_exposure()] for that).
 #'
-#' @section A script with a workspace: Start the script with an empty
-#'   workspace, call it in the pipe right after [tidygel()], and open the
-#'   gadget below the pipe, on the finished gel:
+#' @section A script with gel data: A script has three parts: the inputs
+#'   (`images`, `lanes`), the data, and the figures.
 #'
 #'   ```
-#'   my_workspace <- function(x) x
+#'   images <- read_gels("blots")
+#'   lanes <- 13
 #'
-#'   gel <- tidygel(images, lanes = 13) |>
-#'     my_workspace() |>
+#'   blots <- gel_data(images, lanes = lanes)
+#'   # edit_data(blots)
+#'
+#'   tidygel(blots) |>
 #'     add_strip("RFP")
-#'
-#'   # edit_workspace(gel)
 #'   ```
 #'
-#'   The first "Copy code" replaces the empty function, and every later one
-#'   the function before it: the script runs the same way the first time
-#'   and every time after. On a gel without placements, "Copy code" also
-#'   says where the code goes.
+#'   The first "Copy code" replaces the plain `gel_data()` line, and every
+#'   later one the assignment before it. The pasted code names the inputs as
+#'   `gel_data()` was given them; when they were given as code
+#'   (`read_gels("blots") |> gel_data(lanes = 13)`), it uses `images` (or
+#'   `lanes`) and says so: define them above as variables.
 #'
-#'   `place_*()` calls edited by hand in the function are kept: the gadget
-#'   reads the gel, so the next "Copy code" prints them back. Comments and
-#'   other code inside the function are not.
+#'   `mark_*()` calls edited by hand are kept: the gadget reads the data,
+#'   so the next "Copy code" prints them back. Comments inside the
+#'   assignment are not.
 #'
-#'   **Several figures in one script** each need their own workspace
-#'   function, or the second paste replaces the first: give it with `name`,
-#'   `edit_workspace(gel2, name = "my_workspace_2")`. When a gel without
-#'   placements is edited while the script's `my_workspace()` already places
-#'   strips, "Copy code" warns about this.
+#'   Figures that need different lanes need their own data:
+#'   `edit_data(blots_2)` prints `blots_2 <- ...`.
 #'
-#' @param x A [tidygel()], with or without placements.
-#' @param name Name of the function to print, any syntactic R name: one
-#'   per figure of a script (`"my_workspace_2"`), or for a variant to
-#'   compare (`"my_workspace_v2"`).
+#' @param x Data from [gel_data()], with or without marks.
 #' @param ... Not used; an error if anything is given.
 #' @param viewer Where to show the gadget, see [shiny::runGadget()].
 #'
-#' @returns The code, invisibly (it is printed already), as a
-#'   `workspace_code` object (a character vector that prints as code);
-#'   empty after Cancel.
+#' @returns The code, invisibly (it is printed already), as a `data_code`
+#'   object (a character vector that prints as code); empty after Cancel.
 #' @examples
 #' \dontrun{
-#' # the script, the first time: an empty workspace
-#' my_workspace <- function(x) x
+#' images <- read_gels("blots")
+#' lanes <- c(NA, "ctrl", "ctrl", "IFN", "IFN")
 #'
-#' gel <- read_gels("blots") |>
-#'   tidygel(lanes = 5) |>
-#'   my_workspace() |>
+#' # the script, the first time: data without marks
+#' blots <- gel_data(images, lanes = lanes)
+#'
+#' # "Copy code" prints `blots <- ...`: paste it over the line above, run
+#' # it, and edit it again here whenever needed
+#' # edit_data(blots)
+#'
+#' tidygel(blots) |>
 #'   add_strip("pStat1", height = 2)
-#'
-#' # "Copy code" prints my_workspace(): paste it over the empty one, run the
-#' # script again, and edit it again here whenever needed
-#' # edit_workspace(gel)
-#'
-#' # a second figure in the same script gets its own workspace
-#' # edit_workspace(gel2, name = "my_workspace_2")
 #' }
 #' @export
-edit_workspace <- function(x, name = "my_workspace", ...) {
-  UseMethod("edit_workspace")
+edit_data <- function(x, ...) {
+  UseMethod("edit_data")
 }
 
-#' @rdname edit_workspace
+#' @rdname edit_data
 #' @export
-edit_workspace.tidygel <- function(x, name = "my_workspace", ...,
-                                   viewer = shiny::dialogViewer("tidygels: edit workspace", width = 1300, height = 850)) {
+edit_data.gel_data <- function(x, ...,
+                               viewer = shiny::dialogViewer("tidygels: edit data", width = 1300, height = 850)) {
   rlang::check_dots_empty()
-  if (!is_valid_name(name)) {
-    cli::cli_abort("{.arg name} must be a syntactic R name, such as {.val my_workspace}, not {.val {name}}.")
-  }
   if (!rlang::is_interactive()) {
-    cli::cli_abort("{.fn edit_workspace} opens a gadget and needs an interactive session.")
+    cli::cli_abort("{.fn edit_data} opens a gadget and needs an interactive session.")
   }
-  rlang::check_installed(c("shiny", "miniUI"), reason = "to edit the workspace.")
+  rlang::check_installed(c("shiny", "miniUI"), reason = "to edit the data.")
   check_unique_files(x)
   image <- gadget_memory$image
   if (is.null(image) || !image %in% x$images$id) {
-    image <- if (length(x$strips) > 0) x$strips[[1]]$image else x$images$id[1]
+    image <- if (length(x$placed) > 0) x$placed[[1]]$image else x$images$id[1]
   }
+  # the variable the gadget is opened on: the name the code assigns to
+  object <- object_name(substitute(x))
   # The gadget prints (and copies) the code itself before it stops: output
   # printed while the gadget closes can get lost in RStudio.
-  # what the script already calls `name`, for the first-run hint
-  existing <- get0(name, envir = parent.frame(), mode = "function")
-  # the variable the gadget is opened on, for the code's first line
-  object <- object_name(substitute(x))
-  code <- shiny::runGadget(gadget_ui(x, image), gadget_server(x, name, existing, object), viewer = viewer,
+  code <- shiny::runGadget(gadget_ui(x, image), gadget_server(x, object), viewer = viewer,
                            stopOnCancel = FALSE)
-  invisible(code %||% new_workspace_code(NULL, name))
+  invisible(code %||% new_data_code(NULL))
 }
 
-# The name of the variable a verb was called on, or "gel" for an
+# The name of the variable a verb was called on, or "blots" for an
 # expression.
 object_name <- function(expr) {
-  if (is.symbol(expr)) as.character(expr) else "gel"
+  if (is.symbol(expr)) as.character(expr) else "blots"
 }
 
 #' @export
-edit_workspace.default <- function(x, name = "my_workspace", ...) {
-  cli::cli_abort("{.fn edit_workspace} needs a gel from {.fn tidygel}, not {.obj_type_friendly {x}}.")
+edit_data.tidygel <- function(x, ...) {
+  cli::cli_abort(c(
+    "{.fn edit_data} opens the data, not a figure.",
+    "i" = "Open it on the data the figure was made from: {.code edit_data(blots)}."
+  ))
+}
+
+#' @export
+edit_data.default <- function(x, ...) {
+  cli::cli_abort("{.fn edit_data} needs data from {.fn gel_data}, not {.obj_type_friendly {x}}.")
 }
 
 # Where the gadget opens next time in this session.
@@ -192,61 +174,41 @@ check_unique_files <- function(gel, call = rlang::caller_env()) {
   if (length(dup) > 0) {
     cli::cli_abort(c(
       "File name{?s} {.file {dup}} {?is/are} used in more than one folder.",
-      "i" = "Placements refer to images by file name; rename the raw files to tell them apart."
+      "i" = "Marks refer to images by file name; rename the raw files to tell them apart."
     ), call = call)
   }
 }
 
 # Copy code: the code of the gadget's placements, printed and copied while
 # the gadget still runs.
-gadget_done <- function(gel, result, name, existing = NULL, object = "gel") {
-  strips <- strip_placements(lapply(result$strips, function(s) {
-    list(name = s$name, image = s$image, from = s$from, to = s$to, span = s$args$span, borders = s$args$borders,
-         locked = s$locked %||% character(), placed = s$placed)
-  }))
+gadget_done <- function(data, result, object = "blots") {
+  strips <- lapply(result$strips, function(s) {
+    list(name = s$name, image = s$image, from = s$from, to = s$to, span = s$args$span, borders = s$args$borders)
+  })
   ladders <- lapply(result$ladders %||% list(), function(l) {
     list(image = l$image, x = l$x, y = l$y, sizes = ladder_sizes(l), ladder = l$ladder, membrane = l$membrane)
   })
   bands <- result$bands %||% list()
-  code <- new_workspace_code(workspace_calls(gel, strips, ladders, bands), name, object)
+  code <- new_data_code(placement_calls(data, strips, ladders, bands), data$inputs, object)
   print(code)
   copy <- can_copy()
   if (copy) copy_code(code)
-  cat(copy_note(name, copy), "\n", sep = "")
-  hint <- first_run_hint(gel, name, existing)
+  cat(copy_note(object, copy), "\n", sep = "")
+  hint <- inputs_hint(code)
   if (length(hint) > 0) cat(hint, sep = "\n")
   code
 }
 
-# Has the gel no placements yet? Then its workspace is new to the script.
-is_first_run <- function(gel) {
-  length(gel$placed) == 0 && length(gel$ladders) == 0 && length(gel$bands) == 0
-}
-
-# Is f the empty workspace of the template, function(x) x?
-is_empty_workspace <- function(f) {
-  args <- names(formals(f))
-  length(args) == 1 && identical(body(f), as.name(args))
-}
-
-# On the first "Copy code" for a gel, where the code goes. `existing` is the
-# function the script already calls `name`: when it places something, it is
-# probably another figure's workspace, which pasting would replace.
-first_run_hint <- function(gel, name, existing = NULL) {
-  if (!is_first_run(gel)) {
+# When gel_data() was given code instead of names, the printed code names
+# the inputs `images` and `lanes`: say that they need defining.
+inputs_hint <- function(code) {
+  undefined <- attr(code, "undefined")
+  if (length(undefined) == 0) {
     return(character())
   }
-  if (!is.null(existing) && !is_empty_workspace(existing)) {
-    other <- paste0(name, "_2")
-    return(c(
-      cli::format_inline("{cli::col_yellow('!')} {.fn {name}} already places strips, probably for another figure: pasting would replace it."),
-      cli::format_inline("  To keep both, rename the pasted function, for example to {.code {other}}, and call {.code {other}() |>} in this figure's pipe."),
-      cli::format_inline("  Next time, give the name right away: {.code edit_workspace(gel, name = \"{other}\")}.")
-    ))
-  }
   c(
-    cli::format_inline("{cli::col_cyan(cli::symbol$info)} First workspace of this gel: paste it over {.code {name} <- function(x) x} at the top of the script (or above the pipe),"),
-    cli::format_inline("  and call it in the pipe right after {.fn tidygel}: {.code tidygel(images, lanes = ...) |> {name}() |> add_strip(...)}.")
+    cli::format_inline("{cli::col_yellow('!')} {.fn gel_data} was given code for {.arg {undefined}}, which the gadget can't write back."),
+    cli::format_inline("  Define {cli::qty(length(undefined))}{?it/them} above as {?a variable/variables}, for example {.code {undefined[1]} <- ...}, so the pasted code finds {?it/them}.")
   )
 }
 
@@ -254,11 +216,11 @@ can_copy <- function() {
   requireNamespace("clipr", quietly = TRUE) && clipr::clipr_available()
 }
 
-copy_note <- function(name, copy) {
+copy_note <- function(object, copy) {
   if (copy) {
-    cli::format_inline("{cli::col_green(cli::symbol$tick)} Copied {.fn {name}} to the clipboard.")
+    cli::format_inline("{cli::col_green(cli::symbol$tick)} Copied the code for {.code {object}} to the clipboard: paste it over the old assignment.")
   } else {
-    cli::format_inline("{cli::col_cyan(cli::symbol$info)} Copy {.fn {name}} above into the script (install {.pkg clipr} to have it copied).")
+    cli::format_inline("{cli::col_cyan(cli::symbol$info)} Copy the code for {.code {object}} above into the script, over the old assignment (install {.pkg clipr} to have it copied).")
   }
 }
 
@@ -269,26 +231,19 @@ copy_code <- function(code) {
 
 # State --------------------------------------------------------------------------
 #
-# The gadget keeps strips as list(name, image, from, to, args, locked,
-# placed), where name is the key and args holds span and borders and, for
-# strips the script adds, its other arguments (height, label, ...: for
-# drawing). `locked` names the geometry groups add_strip() gives: shown,
-# but not editable, and written from the placement (`placed`); a strip
-# without placement is not written at all (see gel_strips()).
+# The gadget keeps strips as list(name, image, from, to, args), where name
+# is the key and args holds span and borders.
 # Ladders are list(image, x, y, sizes, ladder, membrane, anchor, skip): sizes of a
 # ladder from the catalogue follow from the anchor and the skips; without a
 # catalogue ladder, they are kept as given. Band marks are list(image, x, y).
 
-gadget_state <- function(gel) {
-  strips <- lapply(gel_strips(gel), function(st) {
-    added <- Find(function(s) identical(s$name, st$name), gel$strips)
-    geom <- unlist(geometry_groups)
-    shown <- if (!is.null(added)) added$args[setdiff(names(added$args), geom)] else list()
-    list(name = st$name, image = st$image, from = st$from, to = st$to,
-         args = c(shown, Filter(Negate(is.null), list(span = st$span, borders = st$borders))),
-         locked = st$locked, placed = st$placed)
+gadget_state <- function(data) {
+  strips <- lapply(names(data$placed), function(key) {
+    p <- data$placed[[key]]
+    list(name = key, image = p$image, from = p$from, to = p$to,
+         args = Filter(Negate(is.null), list(span = p$span, borders = p$borders)))
   })
-  ladders <- lapply(gel$ladders, function(l) {
+  ladders <- lapply(data$ladders, function(l) {
     o <- order(l$y)
     st <- list(image = l$image, x = l$x[o], y = l$y[o], sizes = l$sizes[o], ladder = l$ladder,
                membrane = l$membrane, anchor = NULL, skip = rep(0, length(o)), unit = l$unit)
@@ -300,7 +255,7 @@ gadget_state <- function(gel) {
     }
     st
   })
-  bands <- lapply(gel$bands, function(b) list(image = b$image, x = b$x, y = b$y))
+  bands <- lapply(data$bands, function(b) list(image = b$image, x = b$x, y = b$y))
   list(strips = strips, ladders = ladders, bands = bands)
 }
 
@@ -323,25 +278,17 @@ sort_ladder <- function(l) {
   l
 }
 
-# A strip as add_strip() would build it, for drawing in the gadget. Strips
-# without borders take over the first strip's (`first`, its edges).
+# A strip as add_strip() would build it with the default height, for
+# drawing in the gadget. Strips without borders take over the first strip's
+# (`first`, its edges).
 gadget_strip <- function(gel, s, first = NULL) {
   a <- s$args
-  height <- a$height %||% 2
   span <- as.integer(a$span %||% c(1, n_lanes(gel)))
   list(
-    image = s$image, from = s$from, to = s$to,
-    above = a$above %||% (height / 2), below = a$below %||% (height / 2),
+    image = s$image, from = s$from, to = s$to, above = 1, below = 1,
     span = span, edges = strip_edges(n_lanes(gel), span, a$borders, first),
-    label = if (is_locked(s, "line")) paste(s$name, "(set in add_strip())") else s$name %||% ""
+    label = s$name %||% ""
   )
-}
-
-# Is this geometry group of a gadget strip set by add_strip()? A strip
-# from another file is locked whole; the dividers follow the line.
-is_locked <- function(s, group) {
-  locked <- s$locked %||% character()
-  group %in% locked || "file" %in% locked || (group == "lane_borders" && "line" %in% locked)
 }
 
 # All strips of the gadget's state as add_strip() would build them.
@@ -453,10 +400,8 @@ gadget_overlay <- function(gel, state, image_name, sel, pending, span) {
     strips[[length(strips) + 1]] <- c(g, list(
       id = i,
       from = c(s$from[1] * W, s$from[2] * H), to = c(s$to[1] * W, s$to[2] * H),
-      sel = if (!is.null(sel) && sel$type == "strip" && sel$i == i) sel$end else "",
-      locked = is_locked(s, "line")
+      sel = if (!is.null(sel) && sel$type == "strip" && sel$i == i) sel$end else ""
     ))
-    if (is_locked(s, "lane_borders")) strips[[length(strips)]]$drag <- I(integer())
   }
   # the box a new line gets, from the lanes chosen for it
   args <- if (!is.null(span)) list(span = span) else list()
@@ -523,7 +468,7 @@ find_divider <- function(gel, strips, image_name, p, near) {
   best <- NULL
   best_d <- Inf
   for (i in seq_along(strips)) {
-    if (strips[[i]]$image != image_name || is_locked(strips[[i]], "lane_borders")) next
+    if (strips[[i]]$image != image_name) next
     st <- built[[i]]
     if (st$span[2] == st$span[1]) next
     fr <- strip_frame(st, image)
@@ -603,7 +548,7 @@ gadget_ui <- function(gel, image) {
   ladders <- vapply(ladder_catalog, `[[`, character(1), "name")
   miniUI::miniPage(
     miniUI::gadgetTitleBar(
-      "Edit workspace: place strips, mark ladders and band labels",
+      "Edit data: mark strips, ladders and bands",
       right = miniUI::miniTitleBarButton("done", "Copy code", primary = TRUE)
     ),
     miniUI::miniContentPanel(
@@ -627,7 +572,7 @@ gadget_ui <- function(gel, image) {
                                value = c(0, img$max_value), step = 1, ticks = FALSE),
             shiny::actionButton("auto_range", "Auto", class = "btn-xs")
           ),
-          shiny::radioButtons("tool", "Tool", c("Line" = "line", "Ladder" = "ladder", "Band labels" = "bands"),
+          shiny::radioButtons("tool", "Tool", c("Line" = "line", "Ladder" = "ladder", "Bands" = "bands"),
                               inline = TRUE),
           # the key of the selected strip, to rename it
           shiny::conditionalPanel(
@@ -823,17 +768,15 @@ gadget_js <- r"---(
         line([c[0] - d, c[1] + d], [c[0] + d, c[1] - d], { stroke: '#555', 'stroke-width': 2 });
       });
       var a = P(s.from[0], s.from[1]), b = P(s.to[0], s.to[1]);
-      // a line set in add_strip(): shown, but without handles
-      line(a, b, { stroke: red, 'stroke-width': 1.5, 'stroke-dasharray': '6 4',
-                   'stroke-opacity': s.locked ? 0.5 : 1 });
-      if (!s.locked) [['from', a], ['to', b]].forEach(function(q) {
+      line(a, b, { stroke: red, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' });
+      [['from', a], ['to', b]].forEach(function(q) {
         var on = s.sel === q[0];
         el(svg, 'circle', { cx: q[1][0], cy: q[1][1], r: on ? 6 : 5, fill: on ? red : 'white',
                             stroke: red, 'stroke-width': 1.5 });
       });
       if (s.label) {
         var ang = Math.atan2(dy, dx) * 180 / Math.PI;
-        var txt = el(svg, 'text', { x: 0, y: -5, fill: red, 'fill-opacity': s.locked ? 0.6 : 1,
+        var txt = el(svg, 'text', { x: 0, y: -5, fill: red,
                                     'font-size': 12, 'font-family': 'sans-serif',
                                     transform: 'translate(' + box[0][0] + ',' + box[0][1] + ') rotate(' + ang + ')' });
         txt.textContent = s.label;
@@ -989,7 +932,7 @@ gadget_js <- r"---(
 })();
 )---"
 
-gadget_server <- function(gel, name = "my_workspace", existing = NULL, object = "gel") {
+gadget_server <- function(gel, object = "blots") {
   function(input, output, session) {
     init <- gadget_state(gel)
     state <- shiny::reactiveValues(
@@ -1264,7 +1207,7 @@ gadget_server <- function(gel, name = "my_workspace", existing = NULL, object = 
         for (i in seq_along(state$strips)) {
           if (!is.null(hit)) break
           s <- state$strips[[i]]
-          if (s$image != input$image || is_locked(s, "line")) next
+          if (s$image != input$image) next
           for (end in c("from", "to")) {
             if (dist(s[[end]]) < near) {
               hit <- list(type = "strip", i = i, end = end)
@@ -1447,10 +1390,10 @@ gadget_server <- function(gel, name = "my_workspace", existing = NULL, object = 
 
     shiny::observeEvent(input$done, {
       result <- list(strips = state$strips, ladders = state$ladders, bands = state$bands)
-      shiny::stopApp(gadget_done(gel, result, name, existing, object))
+      shiny::stopApp(gadget_done(gel, result, object))
     })
     shiny::observeEvent(input$cancel, {
-      code <- new_workspace_code(NULL, name)
+      code <- new_data_code(NULL)
       print(code)
       shiny::stopApp(code)
     })

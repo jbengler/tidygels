@@ -7,32 +7,19 @@
 add_strip(
   gel,
   strip,
-  from = NULL,
-  to = NULL,
   height = 2,
   above = NULL,
   below = NULL,
   label = NULL,
   bands = NULL,
-  ladder = TRUE,
-  lane_borders = NULL,
-  span = NULL,
-  file = NULL,
-  channel = NULL
+  ladder = TRUE
 )
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
 
-\item{strip}{Key of the strip: the key it was placed with (see
-\code{\link[=place_strip]{place_strip()}}), or a new key when \code{file}, \code{from} and \code{to} are given.
-Other verbs refer to the strip by its key.}
-
-\item{from, to}{Outer edges of the first and the last lane, as \code{c(x, y)}
-in relative coordinates of the image: \code{0} is the left or top edge, \code{1}
-the right or bottom edge. Band edges are easy to see, so click the outer
-edge of the first band and of the last band. By default from the
-placement.}
+\item{strip}{Key of the strip, as marked with \code{\link[=mark_strip]{mark_strip()}}. Other
+verbs refer to the strip by its key.}
 
 \item{height}{Height of the strip, in lanes, centred on the line.}
 
@@ -47,99 +34,54 @@ has \code{bands}.}
 
 \item{bands}{Labels of single bands, each pointing at its band, from top
 to bottom as shown in the figure: for example the phosphorylated and
-the total protein, or two isoforms. Mark the bands with the "Band
-labels" tool of \code{\link[=edit_workspace]{edit_workspace()}} (see \code{\link[=place_band_labels]{place_band_labels()}}): one
-label per marked band, \code{NA} for a band without one.}
+the total protein, or two isoforms. Mark the bands with the "Bands"
+tool of \code{\link[=edit_data]{edit_data()}} (see \code{\link[=mark_bands]{mark_bands()}}): one label
+per marked band, \code{NA} for a band without one.}
 
 \item{ladder}{\code{FALSE} to leave out the ladder marks of this strip. To
 hide them in all strips, or choose the sizes shown, see
 \code{\link[=adjust_ladder]{adjust_ladder()}}.}
-
-\item{lane_borders}{Dividers between the lanes the line runs across, as
-positions along the line (\code{0} is \code{from}, \code{1} is \code{to}, not image
-coordinates). One less than the number of lanes in \code{span}, increasing.
-By default from the placement, else the first strip's dividers, or
-equal lanes for the first strip.}
-
-\item{span}{The lanes at the ends of the line, as \code{c(first, last)}. By
-default from the placement, else the line spans all lanes. Use it
-when the outer lanes have no band to click on, for example ladder
-lanes: with \code{span = c(2, 14)}, the line runs from the outer edge of the
-band in lane 2 to the outer edge of the band in lane 14, and lane 1 is
-added on the left, as wide as an average lane of the line.}
-
-\item{file, channel}{The image to cut the strip from, by file name
-(without folder), and the channel for a file with several images. By
-default from the placement.}
 }
 \value{
-The gel with the strip added or updated.
+The gel with the strip added.
 }
 \description{
-Cuts a strip out of an image and adds it to the bottom of the gel. The
-strip is defined by one line drawn across the bands, from the outer edge
-of the band in the first lane (on the left) to the outer edge of the band
-in the last lane (on the right). The line sets the strip's angle, its
-horizontal centre line and its width: the strip spans exactly the line.
+Adds a marked strip, by its key, to the bottom of the gel, and says how
+it is shown: its height, title, band labels and ladder. Where the strip
+is (its image, its line across the bands, its lanes) is data: it comes
+from the strip's marks in \code{\link[=gel_data]{gel_data()}}, made with \code{\link[=edit_data]{edit_data()}} or
+\code{\link[=mark_strip]{mark_strip()}}. \code{add_strip()} never changes it; to show a strip
+elsewhere, or with other lanes, mark it under another key
+(\code{"Vinculin_Bak"}, \code{"Vinculin_Bok"}).
 }
 \details{
-The line usually comes from a placement: \code{\link[=edit_workspace]{edit_workspace()}} prints a
-function of \code{\link[=place_strip]{place_strip()}} calls to paste into the script, and
-\code{add_strip("RFP")} takes the file, line, \code{span} and \code{lane_borders} of
-the strip placed as \code{"RFP"}. The workspace places, the script decides
-what is shown: a placed strip appears only once it is added.
+Each strip appears once in a figure, and strips are shown in the order
+of the \code{add_strip()} calls: a key added a second time is an error. To
+change a strip's settings, edit its \code{add_strip()} call; to show the same
+region twice, for example at two heights, mark it again under a second
+key, so that both crop boxes are visible in the uncropped gels
+(\code{\link[=save_uncropped_gels]{save_uncropped_gels()}}).
 
-Geometry given in \code{add_strip()} (\code{file}, \code{from} and \code{to}, \code{span},
-\code{lane_borders}) overrides the placement for this strip only, argument by
-argument, as a layer's \code{aes()} overrides the plot's in ggplot2: the
-placement itself never changes, so other figures from the same workspace
-keep it. \code{from} and \code{to} are only given together. With \code{file}, \code{from}
-and \code{to}, a strip needs no placement at all. \code{\link[=edit_workspace]{edit_workspace()}} shows
-such geometry but can't change it: remove it here to edit it there.
-
-Calling \code{add_strip()} again with the same key updates the strip,
-argument by argument, and keeps its place in the gel:
-\code{add_strip("RFP") |> add_strip("RFP", height = 3)}.
-
-Lanes are rarely equally wide. Dividers between the lanes are placed
-along the line: by default, the first strip divides its line into equal
-lanes, and later strips take over the first strip's dividers. Give
-\code{lane_borders} (or drag the dividers in \code{\link[=edit_workspace]{edit_workspace()}}) where they
-don't fit. The first strip's dividers place the lane labels. The strip
+The strip spans its line, which runs from the outer edge of the band in
+the first lane of its span to the outer edge of the band in the last
+lane. The first strip's lane dividers place the lane labels. The strip
 itself is never stretched: other strips are scaled as a whole to the
 width of the figure, and a warning tells you if their lanes are off from
-the first strip's.
-
-The direction of the line sets the orientation of the strip. Drawn from
-left to right, the strip is shown as it is in the image; drawn from right
-to left, it is rotated by 180 degrees, for a membrane that was scanned
-upside down.
+the first strip's. A line drawn from right to left shows the strip
+rotated by 180 degrees, for a membrane scanned upside down.
 
 Heights are given in lanes: \code{height = 2} makes the strip twice as tall as
 an average lane is wide, whatever the resolution of the image.
 
-Ladder marks (\code{\link[=place_ladder]{place_ladder()}}) of the strip's membrane and band marks
-(\code{\link[=place_band_labels]{place_band_labels()}}) of its image are drawn with the strip; they have
+Ladder marks (\code{\link[=mark_ladder]{mark_ladder()}}) of the strip's membrane and band marks
+(\code{\link[=mark_bands]{mark_bands()}}) of its image are drawn with the strip; they have
 no \code{add_} verb of their own.
 }
 \examples{
 \dontrun{
-# lines from a placement
-gel |>
-  my_workspace() |>
+tidygel(blots) |>
   add_strip("pStat1", height = 2) |>
   add_strip("Stat1", bands = c("STAT1\u03b1", "STAT1\u03b2")) |>
   add_strip("Vinculin_Bok", above = 1, below = 0.5, ladder = FALSE)
-
-# lines in the code
-gel |>
-  add_strip("pStat1", file = "pStat1.tif", from = c(0.12, 0.43), to = c(0.88, 0.45)) |>
-  add_strip("Vinculin", file = "Vinculin.tif", from = c(0.10, 0.62), to = c(0.86, 0.60),
-            above = 1, below = 0.5)
-
-# a narrower lane in the middle of five
-gel |>
-  add_strip("Stat1", file = "Stat1.tif", from = c(0.1, 0.5), to = c(0.9, 0.5),
-            lane_borders = c(0.22, 0.44, 0.56, 0.78))
 }
 }

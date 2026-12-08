@@ -1,10 +1,10 @@
-#' Place size markers from a ladder
+#' Mark the bands of a size marker
 #'
 #' Marks the bands of a ladder (molecular weight or DNA size marker) on an
 #' image. The marks belong to the membrane, not to a strip: every strip cut
 #' from an image of the same membrane shows the marks that fall inside it, as
 #' ticks with sizes on its left side. Click the bands with the Ladder tool of
-#' [edit_workspace()], which prints the `place_ladder()` calls, or type
+#' [edit_data()], which prints the `mark_ladder()` calls, or type
 #' them. The marks are drawn with the strips; there is no `add_` verb for
 #' them. Choose the sizes shown, or hide the marks, with [adjust_ladder()],
 #' or leave them out of one strip with `add_strip(ladder = FALSE)`.
@@ -13,12 +13,12 @@
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
 #' first band given (`anchor`), and the following bands get the next sizes of
 #' the ladder. With both `ladder` and `sizes`, the sizes are checked against
-#' the ladder, which is how [edit_workspace()] writes the call: bands that
+#' the ladder, which is how [edit_data()] writes the call: bands that
 #' were skipped (faint, merged or cut off) are simply missing from `sizes`.
 #'
 #' @section Several images of a membrane: Images with the same `membrane`
 #'   (see [read_gels()]) pool their ladder marks. Mark each band on the
-#'   image where it is visible, with one `place_ladder()` call per image: for
+#'   image where it is visible, with one `mark_ladder()` call per image: for
 #'   example the coloured bands of a prestained ladder in the red and the
 #'   green channel of a fluorescent scan, or the whole ladder on the
 #'   white-light image of a chemiluminescence blot, whose signal image does
@@ -31,12 +31,12 @@
 #'   `membrane`.
 #'
 #'   `membrane` links the marks to another membrane than the image's own,
-#'   when the `membrane` column can't say it: `place_ladder(file =
+#'   when the `membrane` column can't say it: `mark_ladder(file =
 #'   "white.tif", membrane = "Bak", ...)` shows them on strips from images
 #'   of membrane `"Bak"`. Images must show the same field of view: positions
 #'   are relative to the image.
 #'
-#' @param gel A [tidygel()].
+#' @param data Data from [gel_data()].
 #' @param file The image the bands were marked on, by file name (without
 #'   folder).
 #' @param x,y Positions of the bands, in relative coordinates of the image,
@@ -50,25 +50,29 @@
 #'   `membrane` column (or the file name without extension, for a file that
 #'   is its own membrane). By default the membrane of `file`.
 #'
-#' @returns The gel with the ladder placed. New marks for an image replace
+#' @returns The data with the ladder marked. New marks for an image replace
 #'   the earlier ones for that image; marks on other images of the membrane
 #'   are kept.
 #' @examples
 #' \dontrun{
-#' gel |>
-#'   place_ladder(file = "pStat1_white.tif", ladder = "Precision Plus Protein",
+#' blots <-
+#'   gel_data(images, lanes = lanes) |>
+#'   mark_ladder(file = "pStat1_white.tif", ladder = "Precision Plus Protein",
 #'                x = c(0.05, 0.05, 0.05), y = c(0.21, 0.34, 0.52),
-#'                sizes = c(150, 100, 75)) |>
+#'                sizes = c(150, 100, 75))
+#'
+#' tidygel(blots) |>
+#'   add_strip("pStat1") |>
 #'   adjust_ladder(show = c(100, 75))
 #' }
 #' @export
-place_ladder <- function(gel, file, x, y, sizes = NULL, ladder = NULL, anchor = NULL, channel = NULL,
+mark_ladder <- function(data, file, x, y, sizes = NULL, ladder = NULL, anchor = NULL, channel = NULL,
                          membrane = NULL) {
-  check_tidygel(gel)
-  image <- resolve_image(gel, file, channel)
-  membrane <- if (!is.null(membrane)) resolve_membrane(gel, membrane)
+  check_gel_data(data)
+  image <- resolve_image(data, file, channel)
+  membrane <- if (!is.null(membrane)) resolve_membrane(data, membrane)
   if (!is.null(membrane)) {
-    im <- gel$images
+    im <- data$images
     r <- im$width / im$height
     target <- r[im$membrane_id == membrane]
     own <- r[im$id == image]
@@ -124,14 +128,14 @@ place_ladder <- function(gel, file, x, y, sizes = NULL, ladder = NULL, anchor = 
     unit = unit, ladder = if (is.null(entry)) NULL else entry$name, membrane = membrane
   )
   # new marks for an image replace the earlier ones, in their place
-  k <- match(image, vapply(gel$ladders, `[[`, character(1), "image"))
-  if (is.na(k)) k <- length(gel$ladders) + 1
-  gel$ladders[[k]] <- marks
-  units <- unique(vapply(gel$ladders, `[[`, character(1), "unit"))
+  k <- match(image, vapply(data$ladders, `[[`, character(1), "image"))
+  if (is.na(k)) k <- length(data$ladders) + 1
+  data$ladders[[k]] <- marks
+  units <- unique(vapply(data$ladders, `[[`, character(1), "unit"))
   if (length(units) > 1) {
-    cli::cli_abort("All ladders of a gel must use the same unit, not {.val {units}}.")
+    cli::cli_abort("All ladders of a data must use the same unit, not {.val {units}}.")
   }
-  gel
+  data
 }
 
 # The membrane id named by `membrane`: a value of the membrane column, or
@@ -241,7 +245,7 @@ check_membrane_ladders <- function(gel, tol = 0.05, call = rlang::caller_env()) 
 #' Strips show the ladder marks that fall inside them, as ticks with sizes
 #' on their left side. Journals usually prefer a few, labelled sizes; choose
 #' them here, or hide the marks. The marks themselves come from
-#' [place_ladder()], usually printed by [edit_workspace()].
+#' [mark_ladder()], usually printed by [edit_data()].
 #'
 #' @param gel A [tidygel()].
 #' @param show `TRUE` to show all marks with a size, `FALSE` to hide all
@@ -268,7 +272,7 @@ adjust_ladder <- function(gel, show = TRUE) {
 #' Ladders
 #'
 #' The catalogue of ladders (molecular weight and DNA size markers) that
-#' [place_ladder()] and [edit_workspace()] know. Use the name in `ladder`. Ladders
+#' [mark_ladder()] and [edit_data()] know. Use the name in `ladder`. Ladders
 #' that are not in the catalogue can always be used by giving the sizes
 #' directly.
 #'

@@ -1,4 +1,4 @@
-#' Save the source data of a gel
+#' Save or view the uncropped gels
 #'
 #' Saves an overview of the original images, as journals request it with
 #' the source data of a blot: every original image that strips or ladders
@@ -13,6 +13,9 @@
 #' ([reorder_lanes()]), each lane of a crop box is numbered by its position
 #' in the figure.
 #'
+#' `view_uncropped_gels()` draws the same overview in the plot window,
+#' without saving it, to check it before saving.
+#'
 #' @param gel A [tidygel()].
 #' @param filename File to save to; the format follows from the extension
 #'   (`pdf`, `png`, `tiff`, `jpg` or `svg`).
@@ -24,17 +27,28 @@
 #'   possible.
 #' @param dpi Resolution of bitmap formats.
 #'
-#' @returns `gel`, invisibly.
+#' @returns `save_uncropped_gels()`: `gel`, visibly, so that it is drawn
+#'   after saving and can be piped on. `view_uncropped_gels()`: `gel`,
+#'   invisibly (the overview is drawn already).
 #' @examples
 #' \dontrun{
-#' gel |> save_source_data("fig2b_source_data.pdf")
+#' gel |> view_uncropped_gels()
+#' gel |> save_uncropped_gels("fig2b_uncropped.pdf")
 #' }
 #' @export
-save_source_data <- function(gel, filename, images = NULL, width = 180, ncol = NULL, dpi = 300) {
+save_uncropped_gels <- function(gel, filename, images = NULL, width = 180, ncol = NULL, dpi = 300) {
   check_tidygel(gel)
   gt <- overview_gtable(gel, images, width, ncol)
   save_gtable(gt, filename, dpi)
-  cli::cli_inform("Saved source data to {.file {filename}}.")
+  cli::cli_inform("Saved the uncropped gels to {.file {filename}}.")
+  gel
+}
+
+#' @rdname save_uncropped_gels
+#' @export
+view_uncropped_gels <- function(gel, images = NULL, width = 180, ncol = NULL) {
+  check_tidygel(gel)
+  draw_fixed(overview_gtable(gel, images, width, ncol))
   invisible(gel)
 }
 
@@ -139,7 +153,7 @@ image_overview_grobs <- function(gel, image, fs, tick = 1) {
       x = npc_x(cr$x), y = npc_y(cr$y), gp = grid::gpar(col = col, fill = NA, lwd = 1)
     )))
     out <- c(out, list(grid::textGrob(
-      strip_id(s), x = npc_x(cr$x[1]), y = npc_y(cr$y[1]), hjust = 0, vjust = -0.4,
+      s$name, x = npc_x(cr$x[1]), y = npc_y(cr$y[1]), hjust = 0, vjust = -0.4,
       rot = strip_frame(s, image)$angle, gp = gp_text
     )))
     # removed lanes
@@ -196,27 +210,45 @@ margin_marks <- function(gel, image) {
   out[order(out$y), ]
 }
 
-#' Save a gel
+#' Save or view a gel
 #'
-#' Saves the gel at its exact physical size, which follows from the lane
-#' width and the strip heights (see [adjust_size()]). To place a gel in a
-#' figure with other panels, use it in a 'tidylayouts' layout instead and
-#' save the layout.
+#' `save_gel()` saves the gel at its exact physical size, which follows from
+#' the lane width and the strip heights (see [adjust_size()]). To place a
+#' gel in a figure with other panels, use it in a 'tidylayouts' layout
+#' instead and save the layout.
+#'
+#' `view_gel()` draws the gel in the plot window at that size, without
+#' saving it: in the middle of a pipe, to look at a step before going on.
 #'
 #' @param gel A [tidygel()].
 #' @param filename File to save to; the format follows from the extension
 #'   (`pdf`, `png`, `tiff`, `jpg` or `svg`).
 #' @param dpi Resolution of bitmap formats.
 #'
-#' @returns `gel`, invisibly.
+#' @returns `save_gel()`: `gel`, visibly, so that it is drawn after saving
+#'   and can be piped on. `view_gel()`: `gel`, invisibly (it is drawn
+#'   already).
 #' @examples
 #' \dontrun{
 #' gel |> save_gel("fig2b.pdf")
+#'
+#' gel |>
+#'   view_gel() |>
+#'   adjust_size(lane_width = 3)
 #' }
 #' @export
 save_gel <- function(gel, filename, dpi = 300) {
   check_tidygel(gel)
   save_gtable(gel_gtable(gel), filename, dpi)
+  cli::cli_inform("Saved the gel to {.file {filename}}.")
+  gel
+}
+
+#' @rdname save_gel
+#' @export
+view_gel <- function(gel) {
+  check_tidygel(gel)
+  draw_fixed(gel_gtable(gel))
   invisible(gel)
 }
 

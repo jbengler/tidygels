@@ -1,11 +1,11 @@
-test_that("the gadget state keeps the script's arguments and the ladder's skips", {
+test_that("the gadget state holds the placements and the ladder's skips", {
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(0.1, 0.5), to = c(0.9, 0.5), above = 0.3, label = "Actin") |>
-    place_ladder(file = "blot.tif", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained",
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(0.1, 0.5), to = c(0.9, 0.5), span = c(2, 5)) |>
+    mark_ladder(file = "blot.tif", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained",
                  sizes = c(100, 55))
   st <- tidygels:::gadget_state(gel)
-  expect_equal(st$strips[[1]]$args$above, 0.3)
+  expect_equal(st$strips[[1]]$args, list(span = c(2L, 5L)))
   expect_equal(st$strips[[1]]$name, "blot")
   # skipped bands survive the round trip
   expect_equal(st$ladders[[1]]$skip, c(0, 1))
@@ -15,7 +15,7 @@ test_that("the gadget state keeps the script's arguments and the ladder's skips"
 test_that("the gadget draws lines and marks ladders from clicks", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5)
+  gel <- gel_data(images, 5)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")
@@ -50,12 +50,11 @@ test_that("the gadget draws lines and marks ladders from clicks", {
         tidygels:::gadget_done(gel, list(strips = state$strips, ladders = state$ladders), "fig"),
         can_copy = function() FALSE
       ),
-      "fig <- function\\(x\\)"
+      "fig <-\n  gel_data\\(images, lanes = 5\\)"
     )
-    expect_s3_class(code, "workspace_code")
-    out <- eval_workspace(code, "fig", tidygel(images, 5))
+    expect_s3_class(code, "data_code")
+    out <- eval_data_code(code, images = images)
     expect_equal(names(out$placed), c("blot", "blot_2"))
-    expect_length(out$strips, 0)
     expect_equal(out$ladders[[1]]$sizes, c(130, 100, 55))
   })
 })
@@ -63,10 +62,9 @@ test_that("the gadget draws lines and marks ladders from clicks", {
 test_that("keys delete, nudge and deselect", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_strip("blot") |>
-    place_ladder(file = "blot.tif", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained", anchor = 100)
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    mark_ladder(file = "blot.tif", x = c(0.1, 0.1), y = c(0.3, 0.6), ladder = "PageRuler Plus Prestained", anchor = 100)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "100")
@@ -97,10 +95,9 @@ test_that("keys delete, nudge and deselect", {
 test_that("line ends, marks and new lines can be dragged", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_strip("blot") |>
-    place_ladder(file = "blot.tif", x = 0.1, y = 0.3, sizes = 70)
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    mark_ladder(file = "blot.tif", x = 0.1, y = 0.3, sizes = 70)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")
@@ -128,21 +125,22 @@ test_that("line ends, marks and new lines can be dragged", {
 
 test_that("the overlay sent to the browser matches the strip's box", {
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(0.1, 0.4), to = c(0.9, 0.55), span = c(2, 5)) |>
-    remove_lanes(3) |>
-    place_ladder(file = "blot.tif", x = 0.1, y = 0.3, sizes = 70)
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(0.1, 0.4), to = c(0.9, 0.55), span = c(2, 5)) |>
+    mark_ladder(file = "blot.tif", x = 0.1, y = 0.3, sizes = 70)
   st <- tidygels:::gadget_state(gel)
   ov <- tidygels:::gadget_overlay(gel, st, "blot.tif", sel = NULL, pending = c(0.2, 0.2), span = c(2, 4))
   s <- ov$strips[[1]]
+  shown <- add_strip(tidygel(gel), "blot")
   # rebuild the corners the way the browser does
   d <- s$to - s$from
   at <- function(t, v) s$from + t * d + v * c(-d[2], d[1])
   t <- range(s$edges)
   box <- rbind(at(t[1], -s$above), at(t[2], -s$above), at(t[2], s$below), at(t[1], s$below))
-  cr <- tidygels:::strip_corners(gel$strips[[1]], images)
+  cr <- tidygels:::strip_corners(shown$strips[[1]], images)
   expect_equal(unname(box), cbind(cr$x, cr$y))
-  expect_length(s$hidden, 1)
+  # the gadget shows all lanes: removing them is the figure's business
+  expect_length(s$hidden, 0)
   expect_equal(ov$marks[[1]]$label, "70")
   expect_equal(ov$pending, c(24, 16))
   # a new line between lanes 2 and 4 runs from the left edge of lane 2
@@ -153,9 +151,8 @@ test_that("the overlay sent to the browser matches the strip's box", {
 test_that("lane dividers can be dragged and later lines take them over", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5) |>
-    place_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    add_strip("blot")
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5))
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")
@@ -182,9 +179,9 @@ test_that("the gadget shows marks and strips of the whole membrane", {
   dir <- withr::local_tempdir()
   images <- read_gels(c(make_blot(dir), make_white(dir)))
   images$membrane <- "m1"
-  gel <- tidygel(images, 5) |>
-    add_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
-    place_ladder(file = "white.tif", x = 0.1, y = 0.375, sizes = 100)
+  gel <- gel_data(images, 5) |>
+    mark_strip("blot", file = "blot.tif", from = c(10 / 120, 0.5), to = c(110 / 120, 0.5)) |>
+    mark_ladder(file = "white.tif", x = 0.1, y = 0.375, sizes = 100)
   st <- tidygels:::gadget_state(gel)
   ov <- tidygels:::gadget_overlay(gel, st, "white.tif", sel = NULL, pending = NULL, span = NULL)
   expect_length(ov$strips, 0)
@@ -221,7 +218,7 @@ test_that("the display range is set per image", {
   expect_equal(as.character(r[1, 1]), "#FFFFFF")
   expect_equal(tidygels:::auto_range(m), c(25, 255))
   skip_if_not_installed("shiny")
-  gel <- tidygel(images, 5)
+  gel <- gel_data(images, 5)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line", range = c(0, 255))
     session$setInputs(range = c(10, 100))
@@ -243,7 +240,7 @@ test_that("the display range is set per image", {
 test_that("images are numbered buttons, with the file name as tooltip", {
   dir <- withr::local_tempdir()
   images <- read_gels(c(make_blot(dir), make_rgb(dir)))
-  gel <- tidygel(images, 5)
+  gel <- gel_data(images, 5)
   imgs <- tidygels:::membrane_images(gel, "scan.tif:red")
   expect_equal(imgs, c("scan.tif:red", "scan.tif:green"))
   ch <- tidygels:::image_choices(gel, imgs)
@@ -255,7 +252,7 @@ test_that("images are numbered buttons, with the file name as tooltip", {
 test_that("a click on the other end selects it; a line can't shrink to a point", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5)
+  gel <- gel_data(images, 5)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line",
                       ladder = "PageRuler Plus Prestained", anchor = "130")
@@ -286,7 +283,7 @@ test_that("a click on the other end selects it; a line can't shrink to a point",
 test_that("the key field renames a strip when the key is committed", {
   skip_if_not_installed("shiny")
   images <- read_gels(make_blot())
-  gel <- tidygel(images, 5)
+  gel <- gel_data(images, 5)
   shiny::testServer(tidygels:::gadget_server(gel), {
     session$setInputs(image = "blot.tif", tool = "line", strip_key = "",
                       ladder = "PageRuler Plus Prestained", anchor = "130")

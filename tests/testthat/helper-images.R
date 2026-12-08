@@ -26,12 +26,22 @@ make_white <- function(dir = withr::local_tempdir(.local_envir = parent.frame())
   path
 }
 
-# Evaluates workspace code (as pasted into a script) and applies the
-# function `name` to x.
-eval_workspace <- function(code, name, x) {
-  env <- new.env(parent = asNamespace("tidygels"))
+# Evaluates data code (as pasted into a script), with the inputs it names
+# (`images`, `lanes`, ...) given in `...`, and returns the object it assigns.
+eval_data_code <- function(code, ...) {
+  env <- list2env(list(...), parent = asNamespace("tidygels"))
   eval(parse(text = unclass(code)), env)
-  get(name, envir = env)(x)
+  get(attr(code, "object"), envir = env)
+}
+
+# A gel with one strip "blot" on blot.tif: the line (and span, borders)
+# marked in the data, the rest given to add_strip().
+one_strip <- function(images, lanes = 5, from = c(10 / 120, 0.5), to = c(110 / 120, 0.5), span = NULL,
+                      lane_borders = NULL, ...) {
+  gel_data(images, lanes) |>
+    mark_strip("blot", file = "blot.tif", from = from, to = to, span = span, lane_borders = lane_borders) |>
+    tidygel() |>
+    add_strip("blot", ...)
 }
 
 # A file with two different channels (red and green): one membrane, two

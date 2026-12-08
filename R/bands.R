@@ -1,4 +1,4 @@
-#' Place band marks for labels
+#' Mark bands for labels
 #'
 #' Marks bands on an image, so that a strip can have several labels, each
 #' pointing at its band: for example the phosphorylated and the total
@@ -7,8 +7,8 @@
 #' `add_strip("Stat1", bands = c("pSTAT1", "STAT1"))`. The marks only say
 #' where the bands are; the texts are a decision about the figure.
 #'
-#' Click the bands with the "Band labels" tool of [edit_workspace()], which
-#' prints the `place_band_labels()` calls, or type them. The marks are
+#' Click the bands with the "Bands" tool of [edit_data()], which
+#' prints the `mark_bands()` calls, or type them. The marks are
 #' drawn with every strip they fall in; there is no `add_` verb for them.
 #'
 #' Marks belong to the image they were clicked on (unlike ladder marks, they
@@ -17,24 +17,28 @@
 #' Only the height of a mark counts, measured across the strip, so click on
 #' the band itself: in a tilted strip, the height changes along the line.
 #'
-#' @param gel A [tidygel()].
+#' @param data Data from [gel_data()].
 #' @param file The image the bands were marked on, by file name (without
 #'   folder).
 #' @param x,y Positions of the bands, in relative coordinates of the image.
 #' @param channel The channel, for a file that holds several images.
 #'
-#' @returns The gel with the marks placed. New marks for an image replace
+#' @returns The data with the bands marked. New marks for an image replace
 #'   the earlier ones for that image.
 #' @examples
 #' \dontrun{
-#' gel |>
-#'   place_band_labels(file = "Stat1.tif", x = c(0.3, 0.3), y = c(0.585, 0.605)) |>
+#' blots <-
+#'   gel_data(images, lanes = lanes) |>
+#'   mark_strip("Stat1", file = "Stat1.tif", from = c(0.1, 0.6), to = c(0.9, 0.6)) |>
+#'   mark_bands(file = "Stat1.tif", x = c(0.3, 0.3), y = c(0.585, 0.605))
+#'
+#' tidygel(blots) |>
 #'   add_strip("Stat1", bands = c("pSTAT1", "STAT1"))
 #' }
 #' @export
-place_band_labels <- function(gel, file, x, y, channel = NULL) {
-  check_tidygel(gel)
-  image <- resolve_image(gel, file, channel)
+mark_bands <- function(data, file, x, y, channel = NULL) {
+  check_gel_data(data)
+  image <- resolve_image(data, file, channel)
   if (!is.numeric(x) || !is.numeric(y) || length(x) != length(y) || length(x) < 1 || anyNA(x) || anyNA(y)) {
     cli::cli_abort("{.arg x} and {.arg y} must be numeric vectors of the same length, without missing values.")
   }
@@ -43,18 +47,18 @@ place_band_labels <- function(gel, file, x, y, channel = NULL) {
   }
   o <- order(y)
   marks <- list(image = image, x = as.numeric(x)[o], y = as.numeric(y)[o])
-  k <- match(image, vapply(gel$bands, `[[`, character(1), "image"))
-  if (is.na(k)) k <- length(gel$bands) + 1
-  gel$bands[[k]] <- marks
-  gel
+  k <- match(image, vapply(data$bands, `[[`, character(1), "image"))
+  if (is.na(k)) k <- length(data$bands) + 1
+  data$bands[[k]] <- marks
+  data
 }
 
 # Band marks of the strip's image that fall inside the strip's box, as
 # positions from the top of the strip (0 = top edge, 1 = bottom edge),
 # sorted from top to bottom. `strip` needs image, from, to, above, below,
 # span and edges (as from add_strip() or gadget_strip()).
-strip_bands <- function(gel, strip, bands = gel$bands) {
-  b <- Filter(function(b) identical(b$image, strip$image), bands)
+strip_bands <- function(gel, strip) {
+  b <- Filter(function(b) identical(b$image, strip$image), gel$bands)
   if (length(b) == 0 || length(b[[1]]$y) == 0) {
     return(numeric())
   }
@@ -76,8 +80,8 @@ strip_labels <- function(gel, strip, call = rlang::caller_env()) {
   if (length(pos) == 0) {
     if (length(label) > 1) {
       cli::cli_abort(c(
-        "Strip {.val {strip_id(strip)}} has {length(label)} {.arg bands}, but no band marks.",
-        "i" = "Mark its bands with the Band labels tool of {.fn edit_workspace} (or {.fn place_band_labels}), one per label."
+        "Strip {.val {strip$name}} has {length(label)} {.arg bands}, but no band marks.",
+        "i" = "Mark its bands with the Bands tool of {.fn edit_data} (or {.fn mark_bands}), one per label."
       ), call = call)
     }
     if (is.na(label)) {
@@ -89,7 +93,7 @@ strip_labels <- function(gel, strip, call = rlang::caller_env()) {
     all_marks <- Filter(function(b) identical(b$image, strip$image), gel$bands)
     outside <- if (length(all_marks) > 0) length(all_marks[[1]]$y) - length(pos) else 0
     cli::cli_abort(c(
-      "Strip {.val {strip_id(strip)}} has {length(label)} label{?s} in {.arg bands}, but {length(pos)} band mark{?s}.",
+      "Strip {.val {strip$name}} has {length(label)} label{?s} in {.arg bands}, but {length(pos)} band mark{?s}.",
       "i" = "Give one label per marked band, from top to bottom as shown in the figure ({.code NA} for a band without a label).",
       "i" = if (outside > 0) "{outside} mark{?s} of its image lie{?s/} outside the strip; increase {.arg height} (or {.arg above}, {.arg below}) to include {?it/them}."
     ), call = call)
@@ -158,7 +162,7 @@ warn_crowded_labels <- function(gel, labels, heights, fs) {
   h <- fs * pt_to_mm * 1.15
   crowded <- vapply(seq_along(labels), function(i) length(labels[[i]]$text) * h > heights[i], logical(1))
   if (any(crowded)) {
-    ids <- vapply(gel$strips[crowded], strip_id, character(1))
+    ids <- vapply(gel$strips[crowded], `[[`, character(1), "name")
     cli::cli_warn(c(
       "The labels of strip{?s} {.val {ids}} need more height than the strip has; they reach beyond it.",
       "i" = "Make the strip taller, the font smaller, or leave out a label."

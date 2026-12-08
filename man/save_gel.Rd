@@ -2,9 +2,12 @@
 % Please edit documentation in R/overview.R
 \name{save_gel}
 \alias{save_gel}
-\title{Save a gel}
+\alias{view_gel}
+\title{Save or view a gel}
 \usage{
 save_gel(gel, filename, dpi = 300)
+
+view_gel(gel)
 }
 \arguments{
 \item{gel}{A \code{\link[=tidygel]{tidygel()}}.}
@@ -15,16 +18,26 @@ save_gel(gel, filename, dpi = 300)
 \item{dpi}{Resolution of bitmap formats.}
 }
 \value{
-\code{gel}, invisibly.
+\code{save_gel()}: \code{gel}, visibly, so that it is drawn after saving
+and can be piped on. \code{view_gel()}: \code{gel}, invisibly (it is drawn
+already).
 }
 \description{
-Saves the gel at its exact physical size, which follows from the lane
-width and the strip heights (see \code{\link[=adjust_size]{adjust_size()}}). To place a gel in a
-figure with other panels, use it in a 'tidylayouts' layout instead and
-save the layout.
+\code{save_gel()} saves the gel at its exact physical size, which follows from
+the lane width and the strip heights (see \code{\link[=adjust_size]{adjust_size()}}). To place a
+gel in a figure with other panels, use it in a 'tidylayouts' layout
+instead and save the layout.
+}
+\details{
+\code{view_gel()} draws the gel in the plot window at that size, without
+saving it: in the middle of a pipe, to look at a step before going on.
 }
 \examples{
 \dontrun{
 gel |> save_gel("fig2b.pdf")
+
+gel |>
+  view_gel() |>
+  adjust_size(lane_width = 3)
 }
 }

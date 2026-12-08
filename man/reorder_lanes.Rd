@@ -27,7 +27,7 @@ lanes with the same group label are joined in the new order.
 Wherever lanes that are not neighbours on the membrane come next to each
 other, the strips are spliced: they are split into panels with a white
 gap between them, which marks the place as journals ask for. State the rearrangement in the figure
-legend. The source data figure (\code{\link[=save_source_data]{save_source_data()}}) numbers the lanes
+legend. The uncropped gels (\code{\link[=save_uncropped_gels]{save_uncropped_gels()}}) number the lanes
 of every crop box by their position in the figure, so each lane can be
 traced back to the original image.
 }

@@ -1,7 +1,7 @@
 #' Read gel and blot images
 #'
 #' Reads the header of each image and returns a tibble with one row per
-#' image, which [tidygel()] takes as input. Pixels are only read when they are
+#' image, which [gel_data()] takes as input. Pixels are only read when they are
 #' needed, and are then kept in memory for the rest of the session.
 #'
 #' Supported are TIFF files (greyscale, RGB and palette images, as exported by
@@ -17,7 +17,7 @@
 #'   saturated pixels.
 #'
 #' The other verbs refer to an image by its file name, without the folder:
-#' `place_strip("RFP", file = "RFP_10sec.tif", ...)`, plus `channel` for one
+#' `mark_strip("RFP", file = "RFP_10sec.tif", ...)`, plus `channel` for one
 #' channel of a file with several. File names must therefore be unique;
 #' rename raw files that repeat a name in another folder.
 #'
@@ -25,7 +25,7 @@
 #'   example the channels of a two-colour fluorescent scan or the signal and
 #'   the white-light image of a chemiluminescence imager, share the column
 #'   `membrane`. Ladder marks are pooled across the images of a membrane:
-#'   bands marked on one of them (see [place_ladder()]) are shown on strips
+#'   bands marked on one of them (see [mark_ladder()]) are shown on strips
 #'   from all of them. `membrane` is `NA` by default: each file is its own
 #'   membrane, and the channels of one file are one membrane. Give images
 #'   the same `membrane` when the membrane has not moved between them,
@@ -36,7 +36,7 @@
 #'
 #'   The membrane also names the strips: a strip's title in the figure
 #'   defaults to the `membrane` of its image (see [add_strip()]), and
-#'   [edit_workspace()] proposes it as key for a new strip and lists the
+#'   [edit_data()] proposes it as key for a new strip and lists the
 #'   images by membrane.
 #'
 #' @param paths Paths to image files, or to folders, in which case all TIFF

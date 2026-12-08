@@ -22,9 +22,9 @@ lanes, the strips are spliced: they are split into panels with a white
 gap between them, as facets in ggplot2, which marks the place as
 journals ask for (set the gap's width with
 \code{tidygels_options(splice_gap = )}). Lanes at the left or right end are just cut off. The lanes keep
-their numbers: label all lanes with \code{\link[=label_lanes]{label_lanes()}} and use the lane
-numbers of the membrane here. The source data figure
-(\code{\link[=save_source_data]{save_source_data()}}) marks removed lanes with a cross.
+their numbers: label all lanes in \code{\link[=gel_data]{gel_data()}} and use the lane
+numbers of the membrane here. The uncropped gels
+(\code{\link[=save_uncropped_gels]{save_uncropped_gels()}}) mark removed lanes with a cross.
 }
 \examples{
 \dontrun{
