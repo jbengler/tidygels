@@ -16,10 +16,10 @@ reference:
 - title: Gel data
   desc: >
     What is on the images: lanes, and where strips, ladders and bands are
-    marked. Mark them with the mouse in `edit_data()`, which prints the code.
+    marked. Mark them with the mouse in `gel_gadget()`, which prints the code.
 - contents:
   - gel_data
-  - edit_data
+  - gel_gadget
   - starts_with("mark_")
 - title: Figure
   desc: >

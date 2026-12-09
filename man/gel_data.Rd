@@ -26,7 +26,7 @@ example the treatment above the individual samples.
 
 A lane whose labels are all \code{NA} is a ladder lane (or a spacer): it
 gets no header, and saturated pixels in it are not counted. Use \code{""}
-for a lane without a label. \code{\link[=edit_data]{edit_data()}} draws the lane dividers from
+for a lane without a label. \code{\link[=gel_gadget]{gel_gadget()}} draws the lane dividers from
 the number of lanes.}
 }
 \value{
@@ -40,7 +40,7 @@ it, which only says how to show what the data holds: one data object can
 feed several figures.
 }
 \details{
-The usual way to mark them is \code{\link[=edit_data]{edit_data()}}: its "Copy code" prints
+The usual way to mark them is \code{\link[=gel_gadget]{gel_gadget()}}: its "Copy code" prints
 the whole assignment, \code{gel_data()} and the \verb{mark_*()} calls, to paste
 over the old one. Define \code{images} and \code{lanes} above it as variables: the
 printed code repeats the names it was given, and can't write back the
@@ -51,13 +51,13 @@ code that made them.
 images <- read_gels("blots")
 lanes <- c(NA, "ctrl", "ctrl", "IFN", "IFN")
 
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("pStat1", file = "pStat1.tif",
               from = c(0.12, 0.43), to = c(0.88, 0.45))
 
-# edit_data(blots)
+# gel_gadget(blots)
 
 tidygel(blots) |>
   add_strip("pStat1")

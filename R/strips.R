@@ -3,7 +3,7 @@
 #' Adds a marked strip, by its key, to the bottom of the gel, and says how
 #' it is shown: its height, title, band labels and ladder. Where the strip
 #' is (its image, its line across the bands, its lanes) is data: it comes
-#' from the strip's marks in [gel_data()], made with [edit_data()] or
+#' from the strip's marks in [gel_data()], made with [gel_gadget()] or
 #' [mark_strip()]. `add_strip()` never changes it; to show a strip
 #' elsewhere, or with other lanes, mark it under another key
 #' (`"Vinculin_Bak"`, `"Vinculin_Bok"`).
@@ -44,7 +44,7 @@
 #' @param bands Labels of single bands, each pointing at its band, from top
 #'   to bottom as shown in the figure: for example the phosphorylated and
 #'   the total protein, or two isoforms. Mark the bands with the "Bands"
-#'   tool of [edit_data()] (see [mark_bands()]): one label
+#'   tool of [gel_gadget()] (see [mark_bands()]): one label
 #'   per marked band, `NA` for a band without one.
 #' @param ladder `FALSE` to leave out the ladder marks of this strip. To
 #'   hide them in all strips, or choose the sizes shown, see
@@ -82,15 +82,15 @@ strip_keys <- function(gel) vapply(gel$strips, `[[`, character(1), "name")
 # A strip from its marks in the data and the arguments of add_strip().
 build_strip_obj <- function(gel, strip, args, call = rlang::caller_env()) {
   a <- args
-  row <- gel$placed[[strip]]
+  row <- gel$marked[[strip]]
   if (is.null(row)) {
-    known <- names(gel$placed)
+    known <- names(gel$marked)
     close <- closest(strip, known)
     cli::cli_abort(c(
       "No strip {.val {strip}} is marked in the data.",
       "i" = if (length(close) > 0) "Did you mean {.or {.val {close}}}?",
       "i" = if (length(known) > 0) "Marked strips: {.val {known}}." else "No strips are marked yet.",
-      "i" = "Mark it in the data with {.fn edit_data} or {.fn mark_strip}, then make the figure again."
+      "i" = "Mark it in the data with {.fn gel_gadget} or {.fn mark_strip}, then make the figure again."
     ), call = call)
   }
   label <- a$label %||% default_label(gel, row$image, strip)

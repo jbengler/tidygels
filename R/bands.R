@@ -7,7 +7,7 @@
 #' `add_strip("Stat1", bands = c("pSTAT1", "STAT1"))`. The marks only say
 #' where the bands are; the texts are a decision about the figure.
 #'
-#' Click the bands with the "Bands" tool of [edit_data()], which
+#' Click the bands with the "Bands" tool of [gel_gadget()], which
 #' prints the `mark_bands()` calls, or type them. The marks are
 #' drawn with every strip they fall in; there is no `add_` verb for them.
 #'
@@ -81,7 +81,7 @@ strip_labels <- function(gel, strip, call = rlang::caller_env()) {
     if (length(label) > 1) {
       cli::cli_abort(c(
         "Strip {.val {strip$name}} has {length(label)} {.arg bands}, but no band marks.",
-        "i" = "Mark its bands with the Bands tool of {.fn edit_data} (or {.fn mark_bands}), one per label."
+        "i" = "Mark its bands with the Bands tool of {.fn gel_gadget} (or {.fn mark_bands}), one per label."
       ), call = call)
     }
     if (is.na(label)) {

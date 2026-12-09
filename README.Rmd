@@ -87,7 +87,7 @@ gadget needs the shiny and miniUI packages.
 2. Make the gel's data with `gel_data()`: the images and the lanes,
    their number or their labels.
 3. Mark the strips, fit the lane dividers and mark the ladders with the
-   mouse in `edit_data()`. It returns the data as code, which you paste
+   mouse in `gel_gadget()`. It returns the data as code, which you paste
    into the script.
 4. Make a figure from the data with `tidygel()`, add the strips by key
    with `add_strip()`, adjust heights, labels and exposure in the code,
@@ -174,7 +174,7 @@ data too: decisions made by looking at the images. Open the gadget on the
 data:
 
 ```{r draw, eval = FALSE}
-edit_data(blots)
+gel_gadget(blots)
 ```
 
 The gadget shows the original images. Pick the membrane in the list at the
@@ -220,7 +220,7 @@ data and copies it to the clipboard:
 Paste it over the `blots <- gel_data(...)` line:
 
 ```{r data}
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("RFP", file = "20240116_Increment_RFP_10sed_HighR_Gel1_5.tif",
@@ -239,11 +239,11 @@ blots <-
   mark_bands(file = "20240117_Increment_Stat1_10sec_HighR_Gel1_3.tif",
                     x = c(0.3, 0.3), y = c(0.595, 0.615))
 
-# edit_data(blots)
+# gel_gadget(blots)
 ```
 
 The first line says which data the code builds and how to open it again.
-To correct the lines later, run `edit_data(blots)` again: "Copy code"
+To correct the lines later, run `gel_gadget(blots)` again: "Copy code"
 prints the whole assignment again, to paste over the old one. `mark_*()`
 calls typed by hand are kept, comments inside the assignment are not.
 Cancel prints "No changes". The gadget never changes the data and writes

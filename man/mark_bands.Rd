@@ -29,7 +29,7 @@ protein, two isoforms, or a nonspecific band. Give the texts in
 where the bands are; the texts are a decision about the figure.
 }
 \details{
-Click the bands with the "Bands" tool of \code{\link[=edit_data]{edit_data()}}, which
+Click the bands with the "Bands" tool of \code{\link[=gel_gadget]{gel_gadget()}}, which
 prints the \code{mark_bands()} calls, or type them. The marks are
 drawn with every strip they fall in; there is no \code{add_} verb for them.
 

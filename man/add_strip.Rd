@@ -35,7 +35,7 @@ has \code{bands}.}
 \item{bands}{Labels of single bands, each pointing at its band, from top
 to bottom as shown in the figure: for example the phosphorylated and
 the total protein, or two isoforms. Mark the bands with the "Bands"
-tool of \code{\link[=edit_data]{edit_data()}} (see \code{\link[=mark_bands]{mark_bands()}}): one label
+tool of \code{\link[=gel_gadget]{gel_gadget()}} (see \code{\link[=mark_bands]{mark_bands()}}): one label
 per marked band, \code{NA} for a band without one.}
 
 \item{ladder}{\code{FALSE} to leave out the ladder marks of this strip. To
@@ -49,7 +49,7 @@ The gel with the strip added.
 Adds a marked strip, by its key, to the bottom of the gel, and says how
 it is shown: its height, title, band labels and ladder. Where the strip
 is (its image, its line across the bands, its lanes) is data: it comes
-from the strip's marks in \code{\link[=gel_data]{gel_data()}}, made with \code{\link[=edit_data]{edit_data()}} or
+from the strip's marks in \code{\link[=gel_data]{gel_data()}}, made with \code{\link[=gel_gadget]{gel_gadget()}} or
 \code{\link[=mark_strip]{mark_strip()}}. \code{add_strip()} never changes it; to show a strip
 elsewhere, or with other lanes, mark it under another key
 (\code{"Vinculin_Bak"}, \code{"Vinculin_Bok"}).

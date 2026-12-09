@@ -20,7 +20,7 @@ The gel with the sizes chosen.
 Strips show the ladder marks that fall inside them, as ticks with sizes
 on their left side. Journals usually prefer a few, labelled sizes; choose
 them here, or hide the marks. The marks themselves come from
-\code{\link[=mark_ladder]{mark_ladder()}}, usually printed by \code{\link[=edit_data]{edit_data()}}.
+\code{\link[=mark_ladder]{mark_ladder()}}, usually printed by \code{\link[=gel_gadget]{gel_gadget()}}.
 }
 \examples{
 \dontrun{

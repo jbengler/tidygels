@@ -1168,10 +1168,12 @@ with one key twice in a figure is allowed" in the API review.
 
 ### Open
 
-- **The names.** `gel_data()` and `edit_data()` are working names.
-  `edit_data()` could be a shared verb for tidycyto and tidymontage
-  (gates, crops): check the tidygenerics registry first, and look for
-  clashes with other packages; `edit_gel_data()` is the safe fallback.
+- **The names.** Decided 2026-12-08: the gadget is `gel_gadget()`, a
+  plain function, not a shared `edit_data()` generic. tidycyto exported
+  its own `edit_data()` generic too, and attached together each masked the
+  other's methods; per-package names (`gel_gadget()`, `cyto_gadget()`)
+  pair with the constructors and need no tidygenerics. `_helper()` was
+  rejected as too vague, `edit_gel()` as reading like editing the figure.
 - tidycyto and tidymontage: what their data objects hold (gates; crops,
   zoom centres, arrows).
 

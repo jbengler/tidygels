@@ -3,7 +3,7 @@
 #' Records in the data where a strip's line is on its image. [tidygel()]
 #' makes a figure from the data, and [add_strip()] adds the strip there by
 #' its key, with its height, title and other settings. `mark_strip()` calls
-#' are printed by [edit_data()], as part of the code that builds the data,
+#' are printed by [gel_gadget()], as part of the code that builds the data,
 #' together with [mark_ladder()] and [mark_bands()] calls; they can
 #' also be typed.
 #'
@@ -18,7 +18,7 @@
 #'
 #' Lanes are rarely equally wide. By default, the first strip divides its
 #' line into equal lanes, and later strips take over the first strip's
-#' dividers; give `lane_borders` (or drag the dividers in [edit_data()])
+#' dividers; give `lane_borders` (or drag the dividers in [gel_gadget()])
 #' where they don't fit.
 #'
 #' Marking a strip again with the same key updates it, argument
@@ -68,7 +68,7 @@ mark_strip <- function(data, strip, file = NULL, from = NULL, to = NULL, span = 
   if (is.null(from) != is.null(to)) {
     cli::cli_abort("Give both {.arg from} and {.arg to}, or neither.")
   }
-  old <- data$placed[[strip]]
+  old <- data$marked[[strip]]
   if (is.null(old) && (is.null(file) || is.null(from))) {
     cli::cli_abort(c(
       "A new strip needs {.arg file}, {.arg from} and {.arg to}.",
@@ -83,13 +83,13 @@ mark_strip <- function(data, strip, file = NULL, from = NULL, to = NULL, span = 
   span <- if (!is.null(span)) as.integer(span) else old$span
   # the checks of add_strip(), on a strip of the default height
   new_strip(data, image, from, to, 2, NULL, NULL, NA, NULL, borders, span)
-  data$placed[[strip]] <- list(strip = strip, image = image, from = from, to = to, span = span, borders = borders)
+  data$marked[[strip]] <- list(strip = strip, image = image, from = from, to = to, span = span, borders = borders)
   data
 }
 
 # Placed strips that the gel doesn't add.
 unused_strips <- function(gel) {
-  setdiff(names(gel$placed), strip_keys(gel))
+  setdiff(names(gel$marked), strip_keys(gel))
 }
 
 # Data code ----------------------------------------------------------------------------
@@ -100,7 +100,7 @@ unused_strips <- function(gel) {
 # The calls (as text) that rebuild the given strips, ladders and band marks.
 # Strips: list(name, image, from, to, span, borders); ladders: list(image,
 # x, y, sizes, ladder, membrane); bands: list(image, x, y).
-placement_calls <- function(gel, strips, ladders, bands) {
+mark_calls <- function(gel, strips, ladders, bands) {
   r <- function(x) round(x, 4)
   calls <- character()
   for (s in strips) {
@@ -128,10 +128,10 @@ placement_calls <- function(gel, strips, ladders, bands) {
   calls
 }
 
-# The placements the data holds, as placement_calls() takes them.
-gel_placements <- function(data) {
-  strips <- lapply(names(data$placed), function(key) {
-    p <- data$placed[[key]]
+# The marks the data holds, as mark_calls() takes them.
+gel_marks <- function(data) {
+  strips <- lapply(names(data$marked), function(key) {
+    p <- data$marked[[key]]
     list(name = key, image = p$image, from = p$from, to = p$to, span = p$span, borders = p$borders)
   })
   ladders <- lapply(data$ladders, function(l) l[c("image", "x", "y", "sizes", "ladder", "membrane")])
@@ -140,8 +140,8 @@ gel_placements <- function(data) {
 }
 
 data_code_of <- function(data, object = "blots") {
-  p <- gel_placements(data)
-  new_data_code(placement_calls(data, p$strips, p$ladders, p$bands), data$inputs, object)
+  p <- gel_marks(data)
+  new_data_code(mark_calls(data, p$strips, p$ladders, p$bands), data$inputs, object)
 }
 
 format_call <- function(fn, first, args) {
@@ -155,7 +155,7 @@ format_call <- function(fn, first, args) {
 # A name as R code: backticks where it isn't a syntactic name.
 format_name <- function(x) if (make.names(x) == x) x else paste0("`", x, "`")
 
-# The code edit_data() returns: the assignment that builds the data,
+# The code gel_gadget() returns: the assignment that builds the data,
 # pasted over the old one. Above it, one line says where it came from and
 # how to reopen it: `object` is the variable the gadget was opened on. No
 # date or version, so unchanged data gives the same code. `inputs` are the
@@ -170,7 +170,7 @@ new_data_code <- function(calls = character(), inputs = list(), object = "blots"
   lanes <- input_code(inputs$lanes)
   undefined <- c(if (is.null(images)) "images", if (is.null(lanes)) "lanes")
   start <- sprintf("gel_data(%s, lanes = %s)", images %||% "images", lanes %||% "lanes")
-  header <- sprintf("# Data from edit_data(%s)", object)
+  header <- sprintf("# Data from gel_gadget(%s)", object)
   code <- if (length(calls) == 0) {
     c(header, paste(format_name(object), "<-", start))
   } else {

@@ -8,7 +8,7 @@
 #' 'tidylayouts' layout.
 #'
 #' The figure never changes the data. A strip that isn't marked yet is
-#' marked in the data ([edit_data()] or [mark_strip()]), and the figure is
+#' marked in the data ([gel_gadget()] or [mark_strip()]), and the figure is
 #' made again. One data object can feed several figures.
 #'
 #' Where the lanes are comes from the strips: the first strip's lane
@@ -18,7 +18,7 @@
 #' @returns A `tidygel` object.
 #' @examples
 #' \dontrun{
-#' # Data from edit_data(blots)
+#' # Data from gel_gadget(blots)
 #' blots <-
 #'   gel_data(images, lanes = lanes) |>
 #'   mark_strip("pStat1", file = "pStat1.tif",
@@ -46,7 +46,7 @@ tidygel <- function(data) {
     list(
       images = data$images,
       lanes = data$lanes,
-      placed = data$placed,
+      marked = data$marked,
       ladders = data$ladders,
       bands = data$bands,
       removed = integer(),
@@ -168,7 +168,7 @@ reorder_lanes <- function(gel, lanes) {
 #'
 #' The flip is applied last, after [remove_lanes()] and [reorder_lanes()],
 #' which still use the lane numbers of the membrane. Lines are drawn on the
-#' original images as before ([edit_data()]), and the uncropped gels
+#' original images as before ([gel_gadget()]), and the uncropped gels
 #' ([save_uncropped_gels()]) show the original images, with the lanes of every
 #' crop box numbered by their position in the figure. Say in the figure
 #' legend that the gel is shown mirrored.
@@ -402,7 +402,7 @@ format.tidygel <- function(x, ...) {
 }
 
 # The gel's membranes, their images and what each image holds: strips
-# (added or only placed, with the ladder sizes and band marks each added
+# (added or only marked, with the ladder sizes and band marks each added
 # strip found), ladder and band marks. Images holding nothing are left out.
 format_tree <- function(gel) {
   im <- gel$images
@@ -420,7 +420,7 @@ format_tree <- function(gel) {
         parts <- c(parts, paste0(s$name, " (added", if (length(found) > 0) paste0("; ", paste(found, collapse = ", ")), ")"))
       }
       for (key in unused_strips(gel)) {
-        if (identical(gel$placed[[key]]$image, id)) {
+        if (identical(gel$marked[[key]]$image, id)) {
           parts <- c(parts, if (is_gel_data(gel)) paste0("strip ", key) else paste0(key, " (marked, not added)"))
         }
       }
@@ -441,11 +441,11 @@ format_tree <- function(gel) {
 # What to do next with a gel that shows no strips: the keys to add, or
 # where to place strips.
 inform_start <- function(gel) {
-  placed <- names(gel$placed)
-  if (length(placed) > 0) {
-    cli::cli_inform(c("i" = "Add the marked strips with {.fn add_strip}: {.val {placed}}."))
+  marked <- names(gel$marked)
+  if (length(marked) > 0) {
+    cli::cli_inform(c("i" = "Add the marked strips with {.fn add_strip}: {.val {marked}}."))
   } else {
-    cli::cli_inform(c("i" = "The data marks no strips yet: mark them with {.fn edit_data}, then make the figure again."))
+    cli::cli_inform(c("i" = "The data marks no strips yet: mark them with {.fn gel_gadget}, then make the figure again."))
   }
   invisible()
 }

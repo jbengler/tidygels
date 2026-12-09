@@ -158,7 +158,7 @@ warn_lanes <- function(gel, tol = 0.25) {
     cli::cli_warn(c(
       "{cli::qty(sum(bad))}Strip{?s} with lanes off from the first strip's (which place the lane labels):",
       stats::setNames(msg, rep("*", length(msg))),
-      "i" = "Check the lane dividers with {.fn edit_data}."
+      "i" = "Check the lane dividers with {.fn gel_gadget}."
     ), call = NULL)
   }
   invisible()

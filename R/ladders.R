@@ -4,7 +4,7 @@
 #' image. The marks belong to the membrane, not to a strip: every strip cut
 #' from an image of the same membrane shows the marks that fall inside it, as
 #' ticks with sizes on its left side. Click the bands with the Ladder tool of
-#' [edit_data()], which prints the `mark_ladder()` calls, or type
+#' [gel_gadget()], which prints the `mark_ladder()` calls, or type
 #' them. The marks are drawn with the strips; there is no `add_` verb for
 #' them. Choose the sizes shown, or hide the marks, with [adjust_ladder()],
 #' or leave them out of one strip with `add_strip(ladder = FALSE)`.
@@ -13,7 +13,7 @@
 #' the catalogue (see [gel_ladders()]): name the ladder and the size of the
 #' first band given (`anchor`), and the following bands get the next sizes of
 #' the ladder. With both `ladder` and `sizes`, the sizes are checked against
-#' the ladder, which is how [edit_data()] writes the call: bands that
+#' the ladder, which is how [gel_gadget()] writes the call: bands that
 #' were skipped (faint, merged or cut off) are simply missing from `sizes`.
 #'
 #' @section Several images of a membrane: Images with the same `membrane`
@@ -245,7 +245,7 @@ check_membrane_ladders <- function(gel, tol = 0.05, call = rlang::caller_env()) 
 #' Strips show the ladder marks that fall inside them, as ticks with sizes
 #' on their left side. Journals usually prefer a few, labelled sizes; choose
 #' them here, or hide the marks. The marks themselves come from
-#' [mark_ladder()], usually printed by [edit_data()].
+#' [mark_ladder()], usually printed by [gel_gadget()].
 #'
 #' @param gel A [tidygel()].
 #' @param show `TRUE` to show all marks with a size, `FALSE` to hide all
@@ -272,7 +272,7 @@ adjust_ladder <- function(gel, show = TRUE) {
 #' Ladders
 #'
 #' The catalogue of ladders (molecular weight and DNA size markers) that
-#' [mark_ladder()] and [edit_data()] know. Use the name in `ladder`. Ladders
+#' [mark_ladder()] and [gel_gadget()] know. Use the name in `ladder`. Ladders
 #' that are not in the catalogue can always be used by giving the sizes
 #' directly.
 #'

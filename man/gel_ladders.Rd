@@ -14,7 +14,7 @@ largest band to the smallest).
 }
 \description{
 The catalogue of ladders (molecular weight and DNA size markers) that
-\code{\link[=mark_ladder]{mark_ladder()}} and \code{\link[=edit_data]{edit_data()}} know. Use the name in \code{ladder}. Ladders
+\code{\link[=mark_ladder]{mark_ladder()}} and \code{\link[=gel_gadget]{gel_gadget()}} know. Use the name in \code{ladder}. Ladders
 that are not in the catalogue can always be used by giving the sizes
 directly.
 }

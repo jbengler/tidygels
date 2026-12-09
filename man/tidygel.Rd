@@ -22,7 +22,7 @@ drawn when it is printed, saved with \code{\link[=save_gel]{save_gel()}} or plac
 }
 \details{
 The figure never changes the data. A strip that isn't marked yet is
-marked in the data (\code{\link[=edit_data]{edit_data()}} or \code{\link[=mark_strip]{mark_strip()}}), and the figure is
+marked in the data (\code{\link[=gel_gadget]{gel_gadget()}} or \code{\link[=mark_strip]{mark_strip()}}), and the figure is
 made again. One data object can feed several figures.
 
 Where the lanes are comes from the strips: the first strip's lane
@@ -30,7 +30,7 @@ dividers place the lane labels (see \code{\link[=add_strip]{add_strip()}}).
 }
 \examples{
 \dontrun{
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("pStat1", file = "pStat1.tif",

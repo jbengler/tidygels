@@ -57,7 +57,7 @@ differ, since all positions are relative to the image.
 
 The membrane also names the strips: a strip's title in the figure
 defaults to the \code{membrane} of its image (see \code{\link[=add_strip]{add_strip()}}), and
-\code{\link[=edit_data]{edit_data()}} proposes it as key for a new strip and lists the
+\code{\link[=gel_gadget]{gel_gadget()}} proposes it as key for a new strip and lists the
 images by membrane.
 }
 

@@ -6,7 +6,7 @@
 #' [mark_strip()], [mark_ladder()] and [mark_bands()] calls,
 #'
 #' ```
-#' # Data from edit_data(blots)
+#' # Data from gel_gadget(blots)
 #' blots <-
 #'   gel_data(images, lanes = lanes) |>
 #'   mark_strip("RFP", file = "RFP_10sec.tif", from = ..., to = ...) |>
@@ -77,7 +77,7 @@
 #'   lanes <- 13
 #'
 #'   blots <- gel_data(images, lanes = lanes)
-#'   # edit_data(blots)
+#'   # gel_gadget(blots)
 #'
 #'   tidygel(blots) |>
 #'     add_strip("RFP")
@@ -94,10 +94,9 @@
 #'   assignment are not.
 #'
 #'   Figures that need different lanes need their own data:
-#'   `edit_data(blots_2)` prints `blots_2 <- ...`.
+#'   `gel_gadget(blots_2)` prints `blots_2 <- ...`.
 #'
 #' @param x Data from [gel_data()], with or without marks.
-#' @param ... Not used; an error if anything is given.
 #' @param viewer Where to show the gadget, see [shiny::runGadget()].
 #'
 #' @returns The code, invisibly (it is printed already), as a `data_code`
@@ -112,29 +111,31 @@
 #'
 #' # "Copy code" prints `blots <- ...`: paste it over the line above, run
 #' # it, and edit it again here whenever needed
-#' # edit_data(blots)
+#' # gel_gadget(blots)
 #'
 #' tidygel(blots) |>
 #'   add_strip("pStat1", height = 2)
 #' }
 #' @export
-edit_data <- function(x, ...) {
-  UseMethod("edit_data")
-}
-
-#' @rdname edit_data
-#' @export
-edit_data.gel_data <- function(x, ...,
-                               viewer = shiny::dialogViewer("tidygels: edit data", width = 1300, height = 850)) {
-  rlang::check_dots_empty()
+gel_gadget <- function(x,
+                       viewer = shiny::dialogViewer("tidygels: edit data", width = 1300, height = 850)) {
+  if (inherits(x, "tidygel")) {
+    cli::cli_abort(c(
+      "{.fn gel_gadget} opens the data, not a figure.",
+      "i" = "Open it on the data the figure was made from: {.code gel_gadget(blots)}."
+    ))
+  }
+  if (!is_gel_data(x)) {
+    cli::cli_abort("{.fn gel_gadget} needs data from {.fn gel_data}, not {.obj_type_friendly {x}}.")
+  }
   if (!rlang::is_interactive()) {
-    cli::cli_abort("{.fn edit_data} opens a gadget and needs an interactive session.")
+    cli::cli_abort("{.fn gel_gadget} opens a gadget and needs an interactive session.")
   }
   rlang::check_installed(c("shiny", "miniUI"), reason = "to edit the data.")
   check_unique_files(x)
   image <- gadget_memory$image
   if (is.null(image) || !image %in% x$images$id) {
-    image <- if (length(x$placed) > 0) x$placed[[1]]$image else x$images$id[1]
+    image <- if (length(x$marked) > 0) x$marked[[1]]$image else x$images$id[1]
   }
   # the variable the gadget is opened on: the name the code assigns to
   object <- object_name(substitute(x))
@@ -149,19 +150,6 @@ edit_data.gel_data <- function(x, ...,
 # expression.
 object_name <- function(expr) {
   if (is.symbol(expr)) as.character(expr) else "blots"
-}
-
-#' @export
-edit_data.tidygel <- function(x, ...) {
-  cli::cli_abort(c(
-    "{.fn edit_data} opens the data, not a figure.",
-    "i" = "Open it on the data the figure was made from: {.code edit_data(blots)}."
-  ))
-}
-
-#' @export
-edit_data.default <- function(x, ...) {
-  cli::cli_abort("{.fn edit_data} needs data from {.fn gel_data}, not {.obj_type_friendly {x}}.")
 }
 
 # Where the gadget opens next time in this session.
@@ -179,7 +167,7 @@ check_unique_files <- function(gel, call = rlang::caller_env()) {
   }
 }
 
-# Copy code: the code of the gadget's placements, printed and copied while
+# Copy code: the code of the gadget's marks, printed and copied while
 # the gadget still runs.
 gadget_done <- function(data, result, object = "blots") {
   strips <- lapply(result$strips, function(s) {
@@ -189,7 +177,7 @@ gadget_done <- function(data, result, object = "blots") {
     list(image = l$image, x = l$x, y = l$y, sizes = ladder_sizes(l), ladder = l$ladder, membrane = l$membrane)
   })
   bands <- result$bands %||% list()
-  code <- new_data_code(placement_calls(data, strips, ladders, bands), data$inputs, object)
+  code <- new_data_code(mark_calls(data, strips, ladders, bands), data$inputs, object)
   print(code)
   copy <- can_copy()
   if (copy) copy_code(code)
@@ -238,8 +226,8 @@ copy_code <- function(code) {
 # catalogue ladder, they are kept as given. Band marks are list(image, x, y).
 
 gadget_state <- function(data) {
-  strips <- lapply(names(data$placed), function(key) {
-    p <- data$placed[[key]]
+  strips <- lapply(names(data$marked), function(key) {
+    p <- data$marked[[key]]
     list(name = key, image = p$image, from = p$from, to = p$to,
          args = Filter(Negate(is.null), list(span = p$span, borders = p$borders)))
   })

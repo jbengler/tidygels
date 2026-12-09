@@ -48,7 +48,7 @@ Marks the bands of a ladder (molecular weight or DNA size marker) on an
 image. The marks belong to the membrane, not to a strip: every strip cut
 from an image of the same membrane shows the marks that fall inside it, as
 ticks with sizes on its left side. Click the bands with the Ladder tool of
-\code{\link[=edit_data]{edit_data()}}, which prints the \code{mark_ladder()} calls, or type
+\code{\link[=gel_gadget]{gel_gadget()}}, which prints the \code{mark_ladder()} calls, or type
 them. The marks are drawn with the strips; there is no \code{add_} verb for
 them. Choose the sizes shown, or hide the marks, with \code{\link[=adjust_ladder]{adjust_ladder()}},
 or leave them out of one strip with \code{add_strip(ladder = FALSE)}.
@@ -58,7 +58,7 @@ Sizes are either given directly with \code{sizes}, or taken from a ladder of
 the catalogue (see \code{\link[=gel_ladders]{gel_ladders()}}): name the ladder and the size of the
 first band given (\code{anchor}), and the following bands get the next sizes of
 the ladder. With both \code{ladder} and \code{sizes}, the sizes are checked against
-the ladder, which is how \code{\link[=edit_data]{edit_data()}} writes the call: bands that
+the ladder, which is how \code{\link[=gel_gadget]{gel_gadget()}} writes the call: bands that
 were skipped (faint, merged or cut off) are simply missing from \code{sizes}.
 }
 \section{Several images of a membrane}{

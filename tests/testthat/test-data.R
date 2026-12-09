@@ -1,11 +1,11 @@
 # Round trips: data -> data_code -> evaluated with the same inputs -> the
-# same placements (within the 4 digits the code is rounded to), and the
+# same marks (within the 4 digits the code is rounded to), and the
 # same code again.
 expect_round_trip <- function(data, images, lanes = 5) {
   code <- tidygels:::data_code_of(data)
   fresh <- eval_data_code(code, images = images, lanes = lanes)
-  p <- tidygels:::gel_placements(data)
-  q <- tidygels:::gel_placements(fresh)
+  p <- tidygels:::gel_marks(data)
+  q <- tidygels:::gel_marks(fresh)
   expect_equal(vapply(q$strips, `[[`, "", "name"), vapply(p$strips, `[[`, "", "name"))
   expect_equal(q, p, tolerance = 1e-3)
   expect_identical(unclass(tidygels:::data_code_of(fresh)), unclass(code))
@@ -22,7 +22,7 @@ test_that("strips round-trip, with span and borders", {
   expect_round_trip(data, images)
   code <- tidygels:::data_code_of(data)
   expect_equal(as.character(code)[1:3], c(
-    "# Data from edit_data(blots)",
+    "# Data from gel_gadget(blots)",
     "blots <-",
     "  gel_data(images, lanes = lanes) |>"
   ))
@@ -38,7 +38,7 @@ test_that("the code names the inputs as gel_data() was given them", {
   my_images <- images
   # names and constants come back as written
   code <- tidygels:::data_code_of(gel_data(my_images, lanes = c(NA, "a", "b", "c", "d")), "wb5")
-  expect_equal(as.character(code), c("# Data from edit_data(wb5)", 'wb5 <- gel_data(my_images, lanes = c(NA, "a", "b", "c", "d"))'))
+  expect_equal(as.character(code), c("# Data from gel_gadget(wb5)", 'wb5 <- gel_data(my_images, lanes = c(NA, "a", "b", "c", "d"))'))
   expect_length(attr(code, "undefined"), 0)
   expect_equal(tidygels:::input_code(quote(5)), "5")
   # a name piped in is a name (the pipe rewrites the call)
@@ -59,14 +59,14 @@ test_that("a repeated mark_strip() key updates the strip argument by argument", 
     mark_strip("blot", file = "blot.tif", from = c(0.1, 0.5), to = c(0.9, 0.5), lane_borders = c(0.2, 0.4, 0.6, 0.8))
   # only the dividers change
   upd <- mark_strip(data, "blot", lane_borders = c(0.1, 0.4, 0.6, 0.8))
-  expect_equal(upd$placed$blot$from, c(0.1, 0.5))
-  expect_equal(upd$placed$blot$borders, c(0.1, 0.4, 0.6, 0.8))
+  expect_equal(upd$marked$blot$from, c(0.1, 0.5))
+  expect_equal(upd$marked$blot$borders, c(0.1, 0.4, 0.6, 0.8))
   # only the line changes, the dividers stay
   upd <- mark_strip(data, "blot", from = c(0.1, 0.4), to = c(0.9, 0.4))
-  expect_equal(upd$placed$blot$borders, c(0.2, 0.4, 0.6, 0.8))
+  expect_equal(upd$marked$blot$borders, c(0.2, 0.4, 0.6, 0.8))
   # a new span drops the old dividers
   upd <- mark_strip(data, "blot", span = c(2, 5))
-  expect_null(upd$placed$blot$borders)
+  expect_null(upd$marked$blot$borders)
   expect_error(mark_strip(data, "blot", from = c(0.1, 0.4)), "both")
   expect_error(mark_strip(data, "new", lane_borders = 0.5), "needs")
 })
@@ -150,8 +150,8 @@ test_that("the print methods list keys and marks", {
     "Membrane blot:",
     "  blot.tif: RFP (added; ladder 100/70), Stat1 long (marked, not added), ladder marks (2)"
   ))
-  expect_output(expect_message(print(gel_data(images, 5)), "edit_data"), "<gel_data>")
-  expect_output(expect_message(print(tidygel(gel_data(images, 5))), "edit_data"), "<tidygel>")
+  expect_output(expect_message(print(gel_data(images, 5)), "gel_gadget"), "<gel_data>")
+  expect_output(expect_message(print(tidygel(gel_data(images, 5))), "gel_gadget"), "<tidygel>")
   expect_output(expect_message(print(tidygel(data)), "Add the marked strips"), "RFP \\(marked, not added\\)")
 })
 
@@ -163,12 +163,12 @@ test_that("data_code prints as code, empty as 'No changes'", {
   expect_length(tidygels:::new_data_code(NULL), 0)
 })
 
-test_that("edit_data() checks its input, the session and file names", {
+test_that("gel_gadget() checks its input, the session and file names", {
   images <- read_gels(make_blot())
   data <- gel_data(images, 5)
-  expect_error(edit_data(data), "interactive")
-  expect_error(edit_data(list()), "needs data")
-  expect_error(edit_data(tidygel(data)), "not a figure")
+  expect_error(gel_gadget(data), "interactive")
+  expect_error(gel_gadget(list()), "needs data")
+  expect_error(gel_gadget(tidygel(data)), "not a figure")
   d1 <- withr::local_tempdir()
   d2 <- withr::local_tempdir()
   expect_warning(twice <- read_gels(c(make_blot(d1), make_blot(d2))), "more than one folder")
@@ -223,13 +223,13 @@ test_that("Copy code prints the code before the gadget stops", {
   })
 })
 
-test_that("edit_data() returns the gadget's code invisibly", {
+test_that("gel_gadget() returns the gadget's code invisibly", {
   images <- read_gels(make_blot())
   data <- gel_data(images, 5)
   withr::local_options(rlang_interactive = TRUE)
   code <- tidygels:::new_data_code(character(), data$inputs, "wb1")
   local_mocked_bindings(runGadget = function(...) code, .package = "shiny")
-  res <- withVisible(edit_data(data))
+  res <- withVisible(gel_gadget(data))
   expect_false(res$visible)
   expect_identical(res$value, code)
   # the code assigns to the variable the gadget was opened on
@@ -239,13 +239,13 @@ test_that("edit_data() returns the gadget's code invisibly", {
     seen <<- environment(server)$object
     code
   }, .package = "shiny")
-  edit_data(wb5)
+  gel_gadget(wb5)
   expect_equal(seen, "wb5")
-  edit_data(gel_data(images, 5))
+  gel_gadget(gel_data(images, 5))
   expect_equal(seen, "blots")
   # closing the window
   local_mocked_bindings(runGadget = function(...) NULL, .package = "shiny")
-  expect_length(edit_data(data), 0)
+  expect_length(gel_gadget(data), 0)
 })
 
 test_that("the uncropped gels give the ladder sizes in the margin, pooled per membrane", {

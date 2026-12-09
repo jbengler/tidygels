@@ -1,4 +1,4 @@
-test_that("the gadget state holds the placements and the ladder's skips", {
+test_that("the gadget state holds the marks and the ladder's skips", {
   images <- read_gels(make_blot())
   gel <- gel_data(images, 5) |>
     mark_strip("blot", file = "blot.tif", from = c(0.1, 0.5), to = c(0.9, 0.5), span = c(2, 5)) |>
@@ -54,7 +54,7 @@ test_that("the gadget draws lines and marks ladders from clicks", {
     )
     expect_s3_class(code, "data_code")
     out <- eval_data_code(code, images = images)
-    expect_equal(names(out$placed), c("blot", "blot_2"))
+    expect_equal(names(out$marked), c("blot", "blot_2"))
     expect_equal(out$ladders[[1]]$sizes, c(130, 100, 55))
   })
 })

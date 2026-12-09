@@ -26,7 +26,7 @@ was loaded or imaged the other way round.
 \details{
 The flip is applied last, after \code{\link[=remove_lanes]{remove_lanes()}} and \code{\link[=reorder_lanes]{reorder_lanes()}},
 which still use the lane numbers of the membrane. Lines are drawn on the
-original images as before (\code{\link[=edit_data]{edit_data()}}), and the uncropped gels
+original images as before (\code{\link[=gel_gadget]{gel_gadget()}}), and the uncropped gels
 (\code{\link[=save_uncropped_gels]{save_uncropped_gels()}}) show the original images, with the lanes of every
 crop box numbered by their position in the figure. Say in the figure
 legend that the gel is shown mirrored.

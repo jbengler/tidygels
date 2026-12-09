@@ -36,7 +36,7 @@
 #'
 #'   The membrane also names the strips: a strip's title in the figure
 #'   defaults to the `membrane` of its image (see [add_strip()]), and
-#'   [edit_data()] proposes it as key for a new strip and lists the
+#'   [gel_gadget()] proposes it as key for a new strip and lists the
 #'   images by membrane.
 #'
 #' @param paths Paths to image files, or to folders, in which case all TIFF

@@ -13,7 +13,7 @@ lanes <- data.frame(
   sample = c(1:6, NA, 1:6)
 )
 
-# Data from edit_data(wb4)
+# Data from gel_gadget(wb4)
 wb4 <-
   gel_data(images, lanes = lanes) |>
   mark_strip("RFP", file = "20240116_Increment_RFP_10sed_HighR_Gel1_5.tif", from = c(0.1789, 0.6715), to = c(0.73, 0.608)) |>
@@ -23,7 +23,7 @@ wb4 <-
   mark_ladder(file = "20240116_Presision_pStat1_5min_Standard_Gel1.tif", x = c(0.1544, 0.1556), y = c(0.4765, 0.5556), ladder = "PageRuler Plus Prestained", sizes = c(250, 130)) |>
   mark_bands(file = "20240117_Increment_Stat1_10sec_HighR_Gel1_3.tif", x = c(0.465, 0.5166), y = c(0.5777, 0.6062))
 
-# edit_data(wb4)
+# gel_gadget(wb4)
 
 tidygel(wb4) |>
   add_strip("RFP") |>
@@ -46,7 +46,7 @@ lanes <- data.frame(
 # one data object for both figures: each Vinculin crop is the loading control
 # of its figure; ladders are placed once per membrane
 
-# Data from edit_data(wb5)
+# Data from gel_gadget(wb5)
 wb5 <-
   gel_data(images, lanes = lanes) |>
   mark_strip("Bak", file = "Bak_2sec_ed.tif", from = c(0.3651, 0.4638), to = c(0.6219, 0.4541), lane_borders = c(0.2799, 0.5225, 0.75)) |>
@@ -58,7 +58,7 @@ wb5 <-
   mark_ladder(file = "V_Vinculin_2sec_ed.tif", x = c(0.1826, 0.1814, 0.1814), y = c(0.4885, 0.5327, 0.6087), ladder = "PageRuler Prestained", sizes = c(130, 100, 70)) |>
   mark_bands(file = "Bok_10sec_ed.tif", x = c(0.5913, 0.5897), y = c(0.4991, 0.5198))
 
-# edit_data(wb5)
+# gel_gadget(wb5)
 
 tidygel(wb5) |>
   add_strip("Bak") |>

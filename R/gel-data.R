@@ -6,7 +6,7 @@
 #' it, which only says how to show what the data holds: one data object can
 #' feed several figures.
 #'
-#' The usual way to mark them is [edit_data()]: its "Copy code" prints
+#' The usual way to mark them is [gel_gadget()]: its "Copy code" prints
 #' the whole assignment, `gel_data()` and the `mark_*()` calls, to paste
 #' over the old one. Define `images` and `lanes` above it as variables: the
 #' printed code repeats the names it was given, and can't write back the
@@ -28,7 +28,7 @@
 #'
 #'   A lane whose labels are all `NA` is a ladder lane (or a spacer): it
 #'   gets no header, and saturated pixels in it are not counted. Use `""`
-#'   for a lane without a label. [edit_data()] draws the lane dividers from
+#'   for a lane without a label. [gel_gadget()] draws the lane dividers from
 #'   the number of lanes.
 #'
 #' @returns A `gel_data` object.
@@ -37,20 +37,20 @@
 #' images <- read_gels("blots")
 #' lanes <- c(NA, "ctrl", "ctrl", "IFN", "IFN")
 #'
-#' # Data from edit_data(blots)
+#' # Data from gel_gadget(blots)
 #' blots <-
 #'   gel_data(images, lanes = lanes) |>
 #'   mark_strip("pStat1", file = "pStat1.tif",
 #'               from = c(0.12, 0.43), to = c(0.88, 0.45))
 #'
-#' # edit_data(blots)
+#' # gel_gadget(blots)
 #'
 #' tidygel(blots) |>
 #'   add_strip("pStat1")
 #' }
 #' @export
 gel_data <- function(images, lanes) {
-  # how the inputs were given, for the code edit_data() prints
+  # how the inputs were given, for the code gel_gadget() prints
   inputs <- list(images = substitute(images), lanes = if (!missing(lanes)) substitute(lanes))
   images <- check_images(images)
   if (missing(lanes)) {
@@ -71,8 +71,8 @@ gel_data <- function(images, lanes) {
     list(
       images = images,
       lanes = lanes,
-      # where strips are placed (mark_strip()), by key
-      placed = list(),
+      # where strips are marked (mark_strip()), by key
+      marked = list(),
       ladders = list(),
       bands = list(),
       inputs = inputs
@@ -129,8 +129,8 @@ is_constant <- function(expr) {
 #' @export
 print.gel_data <- function(x, ...) {
   cat(format(x), sep = "\n")
-  if (length(x$placed) == 0 && length(x$ladders) == 0 && length(x$bands) == 0) {
-    cli::cli_inform(c("i" = "Nothing marked yet: mark strips with {.fn edit_data}."))
+  if (length(x$marked) == 0 && length(x$ladders) == 0 && length(x$bands) == 0) {
+    cli::cli_inform(c("i" = "Nothing marked yet: mark strips with {.fn gel_gadget}."))
   }
   invisible(x)
 }
