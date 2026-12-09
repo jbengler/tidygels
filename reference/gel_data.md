@@ -45,7 +45,7 @@ gel_data(images, lanes)
   A lane whose labels are all `NA` is a ladder lane (or a spacer): it
   gets no header, and saturated pixels in it are not counted. Use `""`
   for a lane without a label.
-  [`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+  [`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
   draws the lane dividers from the number of lanes.
 
 ## Value
@@ -55,7 +55,7 @@ A `gel_data` object.
 ## Details
 
 The usual way to mark them is
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md):
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md):
 its "Copy code" prints the whole assignment, `gel_data()` and the
 `mark_*()` calls, to paste over the old one. Define `images` and `lanes`
 above it as variables: the printed code repeats the names it was given,
@@ -68,13 +68,13 @@ if (FALSE) { # \dontrun{
 images <- read_gels("blots")
 lanes <- c(NA, "ctrl", "ctrl", "IFN", "IFN")
 
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("pStat1", file = "pStat1.tif",
               from = c(0.12, 0.43), to = c(0.88, 0.45))
 
-# edit_data(blots)
+# gel_gadget(blots)
 
 tidygel(blots) |>
   add_strip("pStat1")

@@ -67,6 +67,8 @@
 <li>
 <code>place_strip()</code>, <code>place_ladder()</code> and <code>place_band_labels()</code> are renamed <code><a href="../reference/mark_strip.html">mark_strip()</a></code>, <code><a href="../reference/mark_ladder.html">mark_ladder()</a></code> and <code><a href="../reference/mark_bands.html">mark_bands()</a></code>: they say where things are on the images, which is data; <code>place_</code> sounded like a layout verb. The gadget’s “Band labels” tool is now “Bands”.</li>
 <li>
+<code>edit_data()</code> is renamed <code><a href="../reference/gel_gadget.html">gel_gadget()</a></code>, a plain function instead of a generic: tidycyto’s gadget is <code>cyto_gadget()</code>, so the two packages no longer mask each other. The header line reads <code># Data from gel_gadget(blots)</code>.</li>
+<li>
 <code><a href="../reference/add_strip.html">add_strip()</a></code> with a key already in the figure is an error (was: updates the strip). Each strip appears once, in the order of the calls; to show a region twice, mark it under a second key.</li>
 <li>
 <code>save_source_data()</code> is renamed <code><a href="../reference/save_uncropped_gels.html">save_uncropped_gels()</a></code>. <code><a href="../reference/save_gel.html">save_gel()</a></code> and <code><a href="../reference/save_uncropped_gels.html">save_uncropped_gels()</a></code> return the gel visibly, so it is drawn after saving, and both say what they wrote. New <code><a href="../reference/save_gel.html">view_gel()</a></code> and <code><a href="../reference/save_uncropped_gels.html">view_uncropped_gels()</a></code> draw without saving and return the gel invisibly.</li>

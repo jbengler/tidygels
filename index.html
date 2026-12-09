@@ -75,7 +75,7 @@
 <ol style="list-style-type: decimal">
 <li>Read the images with <code><a href="reference/read_gels.html">read_gels()</a></code> and say which show the same membrane.</li>
 <li>Make the gel’s data with <code><a href="reference/gel_data.html">gel_data()</a></code>: the images and the lanes, their number or their labels.</li>
-<li>Mark the strips, fit the lane dividers and mark the ladders with the mouse in <code><a href="reference/edit_data.html">edit_data()</a></code>. It returns the data as code, which you paste into the script.</li>
+<li>Mark the strips, fit the lane dividers and mark the ladders with the mouse in <code><a href="reference/gel_gadget.html">gel_gadget()</a></code>. It returns the data as code, which you paste into the script.</li>
 <li>Make a figure from the data with <code><a href="reference/tidygel.html">tidygel()</a></code>, add the strips by key with <code><a href="reference/add_strip.html">add_strip()</a></code>, adjust heights, labels and exposure in the code, and check the result by printing the gel.</li>
 <li>Save the gel with <code><a href="reference/save_gel.html">save_gel()</a></code>, or place it in a tidylayouts figure, and save the uncropped gels for the source data with <code><a href="reference/save_uncropped_gels.html">save_uncropped_gels()</a></code>.</li>
 </ol>
@@ -90,7 +90,7 @@
 <span></span>
 <span><span class="va">images</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/read_gels.html">read_gels</a></span><span class="op">(</span><span class="st">"demo_images/WB4"</span><span class="op">)</span></span>
 <span><span class="va">images</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"file"</span>, <span class="st">"channel"</span>, <span class="st">"width"</span>, <span class="st">"height"</span>, <span class="st">"max_value"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; # A tibble: 6 × 5</span></span>
+<span><span class="co">#&gt; # A tibble: 6 x 5</span></span>
 <span><span class="co">#&gt;   file                                               channel width height max_value</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;                                              &lt;chr&gt;   &lt;int&gt;  &lt;int&gt;     &lt;dbl&gt;</span></span>
 <span><span class="co">#&gt; 1 20240116_Increment_RFP_10sed_HighR_Gel1_5.tif      grey     3072   2048       127</span></span>
@@ -105,7 +105,7 @@
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">images</span><span class="op">$</span><span class="va">membrane</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/regmatches.html" class="external-link">regmatches</a></span><span class="op">(</span><span class="va">images</span><span class="op">$</span><span class="va">file</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">regexpr</a></span><span class="op">(</span><span class="st">"RFP|Vinculin|pStat1|Stat1"</span>, <span class="va">images</span><span class="op">$</span><span class="va">file</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">images</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"file"</span>, <span class="st">"membrane"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; # A tibble: 6 × 2</span></span>
+<span><span class="co">#&gt; # A tibble: 6 x 2</span></span>
 <span><span class="co">#&gt;   file                                               membrane</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;                                              &lt;chr&gt;   </span></span>
 <span><span class="co">#&gt; 1 20240116_Increment_RFP_10sed_HighR_Gel1_5.tif      RFP     </span></span>
@@ -134,7 +134,7 @@
 </h3>
 <p>Where the strips, the ladder marks and the band marks are on the images is data too: decisions made by looking at the images. Open the gadget on the data:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/edit_data.html">edit_data</a></span><span class="op">(</span><span class="va">blots</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/gel_gadget.html">gel_gadget</a></span><span class="op">(</span><span class="va">blots</span><span class="op">)</span></span></code></pre></div>
 <p>The gadget shows the original images. Pick the membrane in the list at the top and switch between its images (channels, white light) with the numbered buttons below it, or the keys 1 to 9; the file name of the image shown is written above it. There are three tools:</p>
 <ul>
 <li>
@@ -155,7 +155,7 @@
 <code class="sourceCode R"><span><span class="co">#&gt; ✔ Copied the code for `blots` to the clipboard: paste it over the old assignment.</span></span></code></pre></div>
 <p>Paste it over the <code>blots &lt;- gel_data(...)</code> line:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Data from edit_data(blots)</span></span>
+<code class="sourceCode R"><span><span class="co"># Data from gel_gadget(blots)</span></span>
 <span><span class="va">blots</span> <span class="op">&lt;-</span></span>
 <span>  <span class="fu"><a href="reference/gel_data.html">gel_data</a></span><span class="op">(</span><span class="va">images</span>, lanes <span class="op">=</span> <span class="va">lanes</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/mark_strip.html">mark_strip</a></span><span class="op">(</span><span class="st">"RFP"</span>, file <span class="op">=</span> <span class="st">"20240116_Increment_RFP_10sed_HighR_Gel1_5.tif"</span>,</span>
@@ -174,8 +174,8 @@
 <span>  <span class="fu"><a href="reference/mark_bands.html">mark_bands</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"20240117_Increment_Stat1_10sec_HighR_Gel1_3.tif"</span>,</span>
 <span>                    x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">0.3</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.595</span>, <span class="fl">0.615</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># edit_data(blots)</span></span></code></pre></div>
-<p>The first line says which data the code builds and how to open it again. To correct the lines later, run <code>edit_data(blots)</code> again: “Copy code” prints the whole assignment again, to paste over the old one. <code>mark_*()</code> calls typed by hand are kept, comments inside the assignment are not. Cancel prints “No changes”. The gadget never changes the data and writes no file.</p>
+<span><span class="co"># gel_gadget(blots)</span></span></code></pre></div>
+<p>The first line says which data the code builds and how to open it again. To correct the lines later, run <code>gel_gadget(blots)</code> again: “Copy code” prints the whole assignment again, to paste over the old one. <code>mark_*()</code> calls typed by hand are kept, comments inside the assignment are not. Cancel prints “No changes”. The gadget never changes the data and writes no file.</p>
 <p>The code names <code>images</code> and <code>lanes</code> as <code><a href="reference/gel_data.html">gel_data()</a></code> was given them, so define them above it. When they were given as code (<code>read_gels("blots") |&gt; gel_data(lanes = 13)</code>), “Copy code” can’t write that back: it writes <code>images</code> and says to define it.</p>
 <p>Printing the data lists its membranes, files and marks:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
@@ -209,15 +209,15 @@
 <span></span>
 <span><span class="va">gel</span></span>
 <span><span class="co">#&gt; Warning: Strips with saturated pixels (at the end of the file's range):</span></span>
-<span><span class="co">#&gt; • RFP: 1.9% of pixels</span></span>
-<span><span class="co">#&gt; • Vinculin: 0.068% of pixels</span></span>
-<span><span class="co">#&gt; • pStat1: &lt;0.01% of pixels</span></span>
-<span><span class="co">#&gt; • Stat1: 0.41% of pixels</span></span>
-<span><span class="co">#&gt; ℹ Bands with saturated pixels can't be quantified; journals may ask for a shorter exposure.</span></span>
+<span><span class="co">#&gt; * RFP: 1.9% of pixels</span></span>
+<span><span class="co">#&gt; * Vinculin: 0.068% of pixels</span></span>
+<span><span class="co">#&gt; * pStat1: &lt;0.01% of pixels</span></span>
+<span><span class="co">#&gt; * Stat1: 0.41% of pixels</span></span>
+<span><span class="co">#&gt; i Bands with saturated pixels can't be quantified; journals may ask for a shorter exposure.</span></span>
 <span><span class="co">#&gt; Warning: The labels of strip "Vinculin" need more height than the strip has; they reach beyond it.</span></span>
-<span><span class="co">#&gt; ℹ Make the strip taller, the font smaller, or leave out a label.</span></span>
+<span><span class="co">#&gt; i Make the strip taller, the font smaller, or leave out a label.</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-gel.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-gel.png" alt="" width="537"></p>
+<p><img src="reference/figures/README-gel.png" alt="" width="614"></p>
 <p>The warning is real: these exposures have saturated bands. Bands with saturated pixels can’t be quantified, and journals may ask for a shorter exposure. Ladder lanes are not counted.</p>
 <p>The Vinculin strip takes over the RFP strip’s dividers. Its gap in the middle is a little wider, so in the gadget the lanes of the second group sit slightly off the dividers. Giving it its own <code>lane_borders</code> would fit them, but it stays as it is in the figure: strips are never stretched.</p>
 <p><strong>Exposure.</strong> The display range is linear and applies to the whole strip. By default it runs from the 0.1st to the 99.9th percentile of the strip’s pixels. Bands are always shown dark on a light background; fluorescent scans are inverted automatically. Values can be percentiles or numbers in the file’s units (as ImageJ / Fiji shows them).</p>
@@ -226,42 +226,42 @@
 <span>  <span class="fu"><a href="reference/adjust_exposure.html">adjust_exposure</a></span><span class="op">(</span>max <span class="op">=</span> <span class="st">"p95"</span>, strip <span class="op">=</span> <span class="st">"Vinculin"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/adjust_exposure.html">adjust_exposure</a></span><span class="op">(</span>min <span class="op">=</span> <span class="fl">0</span>, max <span class="op">=</span> <span class="fl">127</span>, strip <span class="op">=</span> <span class="st">"RFP"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-exposure.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-exposure.png" alt="" width="537"></p>
+<p><img src="reference/figures/README-exposure.png" alt="" width="614"></p>
 <p><strong>Size and labels.</strong> An average lane is 4 mm wide by default. Lane labels are horizontal if they fit their lane, otherwise vertical, or at the angle you choose.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gel</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/adjust_size.html">adjust_size</a></span><span class="op">(</span>lane_width <span class="op">=</span> <span class="fl">3</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/adjust_lane_labels.html">adjust_lane_labels</a></span><span class="op">(</span>angle <span class="op">=</span> <span class="fl">45</span>, fontsize <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-size.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-size.png" alt="" width="417"></p>
+<p><img src="reference/figures/README-size.png" alt="" width="484"></p>
 <p><strong>Removing lanes.</strong> <code><a href="reference/remove_lanes.html">remove_lanes()</a></code> leaves lanes out of all strips. Where lanes are left out between others, the strips are split into panels with a white gap between them, as facets in ggplot2 (set the gap with <code>tidygels_options(splice_gap = )</code>); the source data figure marks them with a cross. Lanes keep their numbers and labels.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># samples 5 and 6 of group A are left out</span></span>
 <span><span class="va">gel</span> <span class="op">|&gt;</span> <span class="fu"><a href="reference/remove_lanes.html">remove_lanes</a></span><span class="op">(</span><span class="fl">5</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-splice.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-splice.png" alt="" width="482"></p>
+<p><img src="reference/figures/README-splice.png" alt="" width="559"></p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># middle ladder left out</span></span>
 <span><span class="va">gel</span> <span class="op">|&gt;</span> <span class="fu"><a href="reference/remove_lanes.html">remove_lanes</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-splice2.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-splice2.png" alt="" width="524"></p>
+<p><img src="reference/figures/README-splice2.png" alt="" width="602"></p>
 <p><strong>Reordering lanes.</strong> <code><a href="reference/reorder_lanes.html">reorder_lanes()</a></code> shows the lanes in another order, given by their numbers on the membrane, for example to group samples that were loaded alternately. Wherever lanes that are not neighbours on the membrane meet, the strips are split into panels there, and the uncropped gels number every lane of a crop box by its position in the figure. State the rearrangement in the figure legend.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># group B first</span></span>
 <span><span class="va">gel</span> <span class="op">|&gt;</span> <span class="fu"><a href="reference/reorder_lanes.html">reorder_lanes</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span><span class="op">:</span><span class="fl">13</span>, <span class="fl">7</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-reorder.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-reorder.png" alt="" width="552"></p>
+<p><img src="reference/figures/README-reorder.png" alt="" width="629"></p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># group B first</span></span>
 <span><span class="va">gel</span> <span class="op">|&gt;</span> <span class="fu"><a href="reference/reorder_lanes.html">reorder_lanes</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>,<span class="fl">5</span>,<span class="fl">4</span>,<span class="fl">2</span>,<span class="fl">1</span>,<span class="fl">7</span>,<span class="fl">6</span>,<span class="fl">8</span>,<span class="fl">9</span>,<span class="fl">12</span>,<span class="fl">11</span>,<span class="fl">13</span>,<span class="fl">10</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="reference/remove_lanes.html">remove_lanes</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-reorder2.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-reorder2.png" alt="" width="592"></p>
+<p><img src="reference/figures/README-reorder2.png" alt="" width="669"></p>
 <p><strong>Flipping.</strong> <code><a href="reference/flip_gel.html">flip_gel()</a></code> mirrors the whole gel left to right, for a membrane loaded or imaged the other way round. Lanes keep their labels, and neighbours stay neighbours, so there are no splices. State it in the figure legend.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gel</span> <span class="op">|&gt;</span> <span class="fu"><a href="reference/flip_gel.html">flip_gel</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Saved the gel to 'man/figures/README-flip.png'.</span></span></code></pre></div>
-<p><img src="reference/figures/README-flip.png" alt="" width="537"></p>
+<p><img src="reference/figures/README-flip.png" alt="" width="614"></p>
 </div>
 <div class="section level3">
 <h3 id="id_5-save">5. Save<a class="anchor" aria-label="anchor" href="#id_5-save"></a>
@@ -278,7 +278,7 @@
 <span></span>
 <span><span class="fu"><a href="https://jbengler.github.io/tidylayouts/reference/new_row.html" class="external-link">new_row</a></span><span class="op">(</span><span class="va">gel</span>, <span class="fu"><a href="https://jbengler.github.io/tidylayouts/reference/dummy.html" class="external-link">dummy</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"plot"</span>, color <span class="op">=</span> <span class="st">"#0072B2"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://jbengler.github.io/tidylayouts/reference/layout_size.html" class="external-link">layout_tags</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-layout.png" alt="" width="793"></p>
+<p><img src="reference/figures/README-layout.png" alt="" width="870"></p>
 </div>
 </div>
 <div class="section level2">
@@ -298,16 +298,16 @@
 <p><code><a href="reference/gel_ladders.html">gel_ladders()</a></code> lists the ladders tidygels knows. Check the sizes against the data sheet for your gel system: ladders run differently in different buffer systems. Any other ladder works by giving the sizes directly.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/gel_ladders.html">gel_ladders</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; # A tibble: 7 × 7</span></span>
+<span><span class="co">#&gt; # A tibble: 7 x 7</span></span>
 <span><span class="co">#&gt;   name                           vendor              catalog                 type  unit  gel   sizes</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;                          &lt;chr&gt;               &lt;chr&gt;                   &lt;chr&gt; &lt;chr&gt; &lt;chr&gt; &lt;lis&gt;</span></span>
-<span><span class="co">#&gt; 1 PageRuler Plus Prestained      Thermo Fisher       26619                   prot… kDa   Tris… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 2 PageRuler Prestained           Thermo Fisher       26616                   prot… kDa   Tris… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 3 Spectra Multicolor Broad Range Thermo Fisher       26634                   prot… kDa   Tris… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 4 Precision Plus Protein         Bio-Rad             1610374 (Dual Color), … prot… kDa   Tris… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 5 GeneRuler 1 kb                 Thermo Fisher       SM0311                  DNA   bp    agar… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 6 GeneRuler 100 bp Plus          Thermo Fisher       SM0321                  DNA   bp    agar… &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 7 NEB 1 kb                       New England Biolabs N3232                   DNA   bp    agar… &lt;dbl&gt;</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 PageRuler Plus Prestained      Thermo Fisher       26619                   prot~ kDa   Tris~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 2 PageRuler Prestained           Thermo Fisher       26616                   prot~ kDa   Tris~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 3 Spectra Multicolor Broad Range Thermo Fisher       26634                   prot~ kDa   Tris~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 4 Precision Plus Protein         Bio-Rad             1610374 (Dual Color), ~ prot~ kDa   Tris~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 5 GeneRuler 1 kb                 Thermo Fisher       SM0311                  DNA   bp    agar~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 6 GeneRuler 100 bp Plus          Thermo Fisher       SM0321                  DNA   bp    agar~ &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 7 NEB 1 kb                       New England Biolabs N3232                   DNA   bp    agar~ &lt;dbl&gt;</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="current-limits">Current limits<a class="anchor" aria-label="anchor" href="#current-limits"></a>

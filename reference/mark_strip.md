@@ -6,7 +6,7 @@ makes a figure from the data, and
 [`add_strip()`](https://jbengler.github.io/tidygels/reference/add_strip.md)
 adds the strip there by its key, with its height, title and other
 settings. `mark_strip()` calls are printed by
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md),
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md),
 as part of the code that builds the data, together with
 [`mark_ladder()`](https://jbengler.github.io/tidygels/reference/mark_ladder.md)
 and
@@ -89,7 +89,7 @@ to left, the strip is shown rotated by 180 degrees.
 Lanes are rarely equally wide. By default, the first strip divides its
 line into equal lanes, and later strips take over the first strip's
 dividers; give `lane_borders` (or drag the dividers in
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md))
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md))
 where they don't fit.
 
 Marking a strip again with the same key updates it, argument by

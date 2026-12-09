@@ -41,7 +41,7 @@ earlier ones for that image.
 ## Details
 
 Click the bands with the "Bands" tool of
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md),
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md),
 which prints the `mark_bands()` calls, or type them. The marks are drawn
 with every strip they fall in; there is no `add_` verb for them.
 

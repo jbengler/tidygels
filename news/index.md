@@ -85,6 +85,11 @@
   they say where things are on the images, which is data; `place_`
   sounded like a layout verb. The gadget’s “Band labels” tool is now
   “Bands”.
+- `edit_data()` is renamed
+  [`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md),
+  a plain function instead of a generic: tidycyto’s gadget is
+  `cyto_gadget()`, so the two packages no longer mask each other. The
+  header line reads `# Data from gel_gadget(blots)`.
 - [`add_strip()`](https://jbengler.github.io/tidygels/reference/add_strip.md)
   with a key already in the figure is an error (was: updates the strip).
   Each strip appears once, in the order of the calls; to show a region

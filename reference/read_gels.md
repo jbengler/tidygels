@@ -69,7 +69,7 @@ The membrane also names the strips: a strip's title in the figure
 defaults to the `membrane` of its image (see
 [`add_strip()`](https://jbengler.github.io/tidygels/reference/add_strip.md)),
 and
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
 proposes it as key for a new strip and lists the images by membrane.
 
 ## Examples

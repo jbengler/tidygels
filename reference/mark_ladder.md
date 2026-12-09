@@ -5,7 +5,7 @@ image. The marks belong to the membrane, not to a strip: every strip cut
 from an image of the same membrane shows the marks that fall inside it,
 as ticks with sizes on its left side. Click the bands with the Ladder
 tool of
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md),
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md),
 which prints the `mark_ladder()` calls, or type them. The marks are
 drawn with the strips; there is no `add_` verb for them. Choose the
 sizes shown, or hide the marks, with
@@ -82,7 +82,7 @@ the catalogue (see
 name the ladder and the size of the first band given (`anchor`), and the
 following bands get the next sizes of the ladder. With both `ladder` and
 `sizes`, the sizes are checked against the ladder, which is how
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
 writes the call: bands that were skipped (faint, merged or cut off) are
 simply missing from `sizes`.
 

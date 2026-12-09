@@ -6,7 +6,7 @@ is (its image, its line across the bands, its lanes) is data: it comes
 from the strip's marks in
 [`gel_data()`](https://jbengler.github.io/tidygels/reference/gel_data.md),
 made with
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
 or
 [`mark_strip()`](https://jbengler.github.io/tidygels/reference/mark_strip.md).
 `add_strip()` never changes it; to show a strip elsewhere, or with other
@@ -61,7 +61,7 @@ add_strip(
   Labels of single bands, each pointing at its band, from top to bottom
   as shown in the figure: for example the phosphorylated and the total
   protein, or two isoforms. Mark the bands with the "Bands" tool of
-  [`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+  [`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
   (see
   [`mark_bands()`](https://jbengler.github.io/tidygels/reference/mark_bands.md)):
   one label per marked band, `NA` for a band without one.

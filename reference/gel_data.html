@@ -76,7 +76,7 @@ same label are joined to one group label with a line underneath, for
 example the treatment above the individual samples.</p></li>
 </ul><p>A lane whose labels are all <code>NA</code> is a ladder lane (or a spacer): it
 gets no header, and saturated pixels in it are not counted. Use <code>""</code>
-for a lane without a label. <code><a href="edit_data.html">edit_data()</a></code> draws the lane dividers from
+for a lane without a label. <code><a href="gel_gadget.html">gel_gadget()</a></code> draws the lane dividers from
 the number of lanes.</p></dd>
 
 </dl></div>
@@ -86,7 +86,7 @@ the number of lanes.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The usual way to mark them is <code><a href="edit_data.html">edit_data()</a></code>: its "Copy code" prints
+    <p>The usual way to mark them is <code><a href="gel_gadget.html">gel_gadget()</a></code>: its "Copy code" prints
 the whole assignment, <code>gel_data()</code> and the <code>mark_*()</code> calls, to paste
 over the old one. Define <code>images</code> and <code>lanes</code> above it as variables: the
 printed code repeats the names it was given, and can't write back the
@@ -99,13 +99,13 @@ code that made them.</p>
 <span class="r-in"><span><span class="va">images</span> <span class="op">&lt;-</span> <span class="fu"><a href="read_gels.html">read_gels</a></span><span class="op">(</span><span class="st">"blots"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">lanes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="st">"ctrl"</span>, <span class="st">"ctrl"</span>, <span class="st">"IFN"</span>, <span class="st">"IFN"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Data from edit_data(blots)</span></span></span>
+<span class="r-in"><span><span class="co"># Data from gel_gadget(blots)</span></span></span>
 <span class="r-in"><span><span class="va">blots</span> <span class="op">&lt;-</span></span></span>
 <span class="r-in"><span>  <span class="fu">gel_data</span><span class="op">(</span><span class="va">images</span>, lanes <span class="op">=</span> <span class="va">lanes</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="mark_strip.html">mark_strip</a></span><span class="op">(</span><span class="st">"pStat1"</span>, file <span class="op">=</span> <span class="st">"pStat1.tif"</span>,</span></span>
 <span class="r-in"><span>              from <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.12</span>, <span class="fl">0.43</span><span class="op">)</span>, to <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.88</span>, <span class="fl">0.45</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># edit_data(blots)</span></span></span>
+<span class="r-in"><span><span class="co"># gel_gadget(blots)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="tidygel.html">tidygel</a></span><span class="op">(</span><span class="va">blots</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="add_strip.html">add_strip</a></span><span class="op">(</span><span class="st">"pStat1"</span><span class="op">)</span></span></span>

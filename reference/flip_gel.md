@@ -38,7 +38,7 @@ and
 [`reorder_lanes()`](https://jbengler.github.io/tidygels/reference/reorder_lanes.md),
 which still use the lane numbers of the membrane. Lines are drawn on the
 original images as before
-([`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)),
+([`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)),
 and the uncropped gels
 ([`save_uncropped_gels()`](https://jbengler.github.io/tidygels/reference/save_uncropped_gels.md))
 show the original images, with the lanes of every crop box numbered by

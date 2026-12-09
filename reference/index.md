@@ -9,12 +9,12 @@
 
 What is on the images: lanes, and where strips, ladders and bands are
 marked. Mark them with the mouse in
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md),
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md),
 which prints the code.
 
 - [`gel_data()`](https://jbengler.github.io/tidygels/reference/gel_data.md)
   : The data of a gel figure
-- [`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+- [`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
   : Mark strips, ladders and bands with the mouse
 - [`mark_bands()`](https://jbengler.github.io/tidygels/reference/mark_bands.md)
   : Mark bands for labels

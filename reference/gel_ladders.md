@@ -3,7 +3,7 @@
 The catalogue of ladders (molecular weight and DNA size markers) that
 [`mark_ladder()`](https://jbengler.github.io/tidygels/reference/mark_ladder.md)
 and
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
 know. Use the name in `ladder`. Ladders that are not in the catalogue
 can always be used by giving the sizes directly.
 

@@ -47,7 +47,7 @@ gadget needs the shiny and miniUI packages.
     the images and the lanes, their number or their labels.
 3.  Mark the strips, fit the lane dividers and mark the ladders with the
     mouse in
-    [`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md).
+    [`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md).
     It returns the data as code, which you paste into the script.
 4.  Make a figure from the data with
     [`tidygel()`](https://jbengler.github.io/tidygels/reference/tidygel.md),
@@ -83,7 +83,7 @@ library(tidygels)
 
 images <- read_gels("demo_images/WB4")
 images[c("file", "channel", "width", "height", "max_value")]
-#> # A tibble: 6 × 5
+#> # A tibble: 6 x 5
 #>   file                                               channel width height max_value
 #>   <chr>                                              <chr>   <int>  <int>     <dbl>
 #> 1 20240116_Increment_RFP_10sed_HighR_Gel1_5.tif      grey     3072   2048       127
@@ -114,7 +114,7 @@ their membranes unmoved, so each joins its signal image:
 
 images$membrane <- regmatches(images$file, regexpr("RFP|Vinculin|pStat1|Stat1", images$file))
 images[c("file", "membrane")]
-#> # A tibble: 6 × 2
+#> # A tibble: 6 x 2
 #>   file                                               membrane
 #>   <chr>                                              <chr>   
 #> 1 20240116_Increment_RFP_10sed_HighR_Gel1_5.tif      RFP     
@@ -165,7 +165,7 @@ the data:
 
 ``` r
 
-edit_data(blots)
+gel_gadget(blots)
 ```
 
 The gadget shows the original images. Pick the membrane in the list at
@@ -216,7 +216,7 @@ Paste it over the `blots <- gel_data(...)` line:
 
 ``` r
 
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("RFP", file = "20240116_Increment_RFP_10sed_HighR_Gel1_5.tif",
@@ -235,11 +235,11 @@ blots <-
   mark_bands(file = "20240117_Increment_Stat1_10sec_HighR_Gel1_3.tif",
                     x = c(0.3, 0.3), y = c(0.595, 0.615))
 
-# edit_data(blots)
+# gel_gadget(blots)
 ```
 
 The first line says which data the code builds and how to open it again.
-To correct the lines later, run `edit_data(blots)` again: “Copy code”
+To correct the lines later, run `gel_gadget(blots)` again: “Copy code”
 prints the whole assignment again, to paste over the old one. `mark_*()`
 calls typed by hand are kept, comments inside the assignment are not.
 Cancel prints “No changes”. The gadget never changes the data and writes
@@ -329,13 +329,13 @@ gel <- tidygel(blots) |>
 
 gel
 #> Warning: Strips with saturated pixels (at the end of the file's range):
-#> • RFP: 1.9% of pixels
-#> • Vinculin: 0.068% of pixels
-#> • pStat1: <0.01% of pixels
-#> • Stat1: 0.41% of pixels
-#> ℹ Bands with saturated pixels can't be quantified; journals may ask for a shorter exposure.
+#> * RFP: 1.9% of pixels
+#> * Vinculin: 0.068% of pixels
+#> * pStat1: <0.01% of pixels
+#> * Stat1: 0.41% of pixels
+#> i Bands with saturated pixels can't be quantified; journals may ask for a shorter exposure.
 #> Warning: The labels of strip "Vinculin" need more height than the strip has; they reach beyond it.
-#> ℹ Make the strip taller, the font smaller, or leave out a label.
+#> i Make the strip taller, the font smaller, or leave out a label.
 #> Saved the gel to 'man/figures/README-gel.png'.
 ```
 
@@ -534,16 +534,16 @@ systems. Any other ladder works by giving the sizes directly.
 ``` r
 
 gel_ladders()
-#> # A tibble: 7 × 7
+#> # A tibble: 7 x 7
 #>   name                           vendor              catalog                 type  unit  gel   sizes
 #>   <chr>                          <chr>               <chr>                   <chr> <chr> <chr> <lis>
-#> 1 PageRuler Plus Prestained      Thermo Fisher       26619                   prot… kDa   Tris… <dbl>
-#> 2 PageRuler Prestained           Thermo Fisher       26616                   prot… kDa   Tris… <dbl>
-#> 3 Spectra Multicolor Broad Range Thermo Fisher       26634                   prot… kDa   Tris… <dbl>
-#> 4 Precision Plus Protein         Bio-Rad             1610374 (Dual Color), … prot… kDa   Tris… <dbl>
-#> 5 GeneRuler 1 kb                 Thermo Fisher       SM0311                  DNA   bp    agar… <dbl>
-#> 6 GeneRuler 100 bp Plus          Thermo Fisher       SM0321                  DNA   bp    agar… <dbl>
-#> 7 NEB 1 kb                       New England Biolabs N3232                   DNA   bp    agar… <dbl>
+#> 1 PageRuler Plus Prestained      Thermo Fisher       26619                   prot~ kDa   Tris~ <dbl>
+#> 2 PageRuler Prestained           Thermo Fisher       26616                   prot~ kDa   Tris~ <dbl>
+#> 3 Spectra Multicolor Broad Range Thermo Fisher       26634                   prot~ kDa   Tris~ <dbl>
+#> 4 Precision Plus Protein         Bio-Rad             1610374 (Dual Color), ~ prot~ kDa   Tris~ <dbl>
+#> 5 GeneRuler 1 kb                 Thermo Fisher       SM0311                  DNA   bp    agar~ <dbl>
+#> 6 GeneRuler 100 bp Plus          Thermo Fisher       SM0321                  DNA   bp    agar~ <dbl>
+#> 7 NEB 1 kb                       New England Biolabs N3232                   DNA   bp    agar~ <dbl>
 ```
 
 ## Current limits

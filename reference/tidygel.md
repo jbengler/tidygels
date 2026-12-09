@@ -32,7 +32,7 @@ A `tidygel` object.
 
 The figure never changes the data. A strip that isn't marked yet is
 marked in the data
-([`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md)
+([`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md)
 or
 [`mark_strip()`](https://jbengler.github.io/tidygels/reference/mark_strip.md)),
 and the figure is made again. One data object can feed several figures.
@@ -45,7 +45,7 @@ dividers place the lane labels (see
 
 ``` r
 if (FALSE) { # \dontrun{
-# Data from edit_data(blots)
+# Data from gel_gadget(blots)
 blots <-
   gel_data(images, lanes = lanes) |>
   mark_strip("pStat1", file = "pStat1.tif",

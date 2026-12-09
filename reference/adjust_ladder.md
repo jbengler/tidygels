@@ -5,7 +5,7 @@ on their left side. Journals usually prefer a few, labelled sizes;
 choose them here, or hide the marks. The marks themselves come from
 [`mark_ladder()`](https://jbengler.github.io/tidygels/reference/mark_ladder.md),
 usually printed by
-[`edit_data()`](https://jbengler.github.io/tidygels/reference/edit_data.md).
+[`gel_gadget()`](https://jbengler.github.io/tidygels/reference/gel_gadget.md).
 
 ## Usage
 
