@@ -38,7 +38,7 @@ knitr::opts_chunk$set(render = function(x, ...) {
 })
 ```
 
-# tidygels
+# tidygels <a href="https://jbengler.github.io/tidygels/"><img src="man/figures/logo.svg" align="right" height="139" alt="tidygels website" /></a>
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/jbengler/tidygels/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jbengler/tidygels/actions/workflows/R-CMD-check.yaml)

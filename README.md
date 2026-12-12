@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# tidygels
+# tidygels <a href="https://jbengler.github.io/tidygels/"><img src="man/figures/logo.svg" align="right" height="139" alt="tidygels website" /></a>
 
 <!-- badges: start -->
 
