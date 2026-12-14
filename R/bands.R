@@ -142,18 +142,17 @@ label_grob <- function(lab, H, fs, pointer, lwd, call = rlang::caller_env()) {
   t <- lab$target * H
   d <- spread_labels(t, h, H)
   y <- function(v) grid::unit(1, "npc") - grid::unit(v, "mm")
-  bend <- pointer * 0.4
   end <- pointer - 0.4
+  bend <- c(0.2, 0.8) * end
   moved <- abs(d - t) > 0.05
-  # a staircase where a label had to move: out from the band, up or down to
-  # the label, and into it
-  x0 <- c(rep(0, n), rep(bend, sum(moved)), rep(bend, sum(moved)))
-  x1 <- c(ifelse(moved, bend, end), rep(bend, sum(moved)), rep(end, sum(moved)))
-  y0 <- c(t, t[moved], d[moved])
-  y1 <- c(t, d[moved], d[moved])
+  # where a label had to move: out from the band, diagonally across to the
+  # label's height, and into it; otherwise a straight line
+  xs <- unlist(lapply(seq_len(n), function(i) if (moved[i]) c(0, bend, end) else c(0, end)))
+  ys <- unlist(lapply(seq_len(n), function(i) if (moved[i]) c(t[i], t[i], d[i], d[i]) else c(t[i], t[i])))
+  id <- rep(seq_len(n), ifelse(moved, 4, 2))
   grid::gTree(children = grid::gList(
-    grid::segmentsGrob(x0 = grid::unit(x0, "mm"), x1 = grid::unit(x1, "mm"), y0 = y(y0), y1 = y(y1),
-                       gp = grid::gpar(lwd = lwd, lineend = "square")),
+    grid::polylineGrob(x = grid::unit(xs, "mm"), y = y(ys), id = id,
+                       gp = grid::gpar(lwd = lwd, lineend = "butt", linejoin = "round")),
     grid::textGrob(lab$text, x = x_text, y = y(d), hjust = 0, gp = gp)
   ))
 }

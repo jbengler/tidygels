@@ -38,16 +38,17 @@ test_that("band marks give a strip several labels", {
   g <- gt$grobs[[which(gt$layout$name == "label-1")]]
   texts <- Filter(function(x) inherits(x, "text"), g$children)[[1]]
   expect_equal(texts$label, c("pSTAT1", "STAT1"))
-  # far enough apart: straight pointers, no staircase
-  segs <- Filter(function(x) inherits(x, "segments"), g$children)[[1]]
-  expect_length(segs$x0, 2)
+  # far enough apart: straight pointers, two points each
+  lines <- Filter(function(x) inherits(x, "polyline"), g$children)[[1]]
+  expect_equal(as.vector(table(lines$id)), c(2, 2))
 
-  # close bands: the labels move apart and get staircase pointers
+  # close bands: the labels move apart and get dog-leg pointers (out,
+  # diagonally across, in: four points each)
   close <- mark_bands(data, file = "blot.tif", x = c(30, 30) / 120, y = c(39.5, 40.5) / 80)
   gt <- suppressWarnings(tidygels:::gel_gtable(show(close, bands = c("pSTAT1", "STAT1"))))
   g <- gt$grobs[[which(gt$layout$name == "label-1")]]
-  segs <- Filter(function(x) inherits(x, "segments"), g$children)[[1]]
-  expect_length(segs$x0, 6)
+  lines <- Filter(function(x) inherits(x, "polyline"), g$children)[[1]]
+  expect_equal(as.vector(table(lines$id)), c(4, 4))
 
   # NA leaves a band without a label
   skip <- gel
